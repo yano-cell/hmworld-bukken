@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>保有物件管理（共有用）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 現場で片手で見る、太く大きく迷わない
+   IDEA: 現場の番号札。番号が主役で、押せばナビ
+   PICTURE: 大きな番号札が縦に並ぶ一覧そのもの
+   COLOUR and TYPE: 黒の札に安全オレンジ #ff6a00、地はコンクリート灰／夜は黒。Inter Tight＋Noto Sans JP
+   LAYOUT: 上に検索と絞り込み、下に札の一覧。スマホ1列、広い画面は2〜3列 */
+:root{color-scheme:light dark;--bg:light-dark(#e6e4df,#111213);--card:light-dark(#fff,#1c1d1f);--ink:light-dark(#121212,#eeeeec);--mut:light-dark(#5d5d5a,#a3a3a0);--line:light-dark(#d2d0ca,#2e2f31);--acc:#ff6a00;--tag:light-dark(#121212,#000)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--tag);color:#fff;padding:18px max(4vw,16px) 14px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font:800 26px/1.1 "Inter Tight","Noto Sans JP",sans-serif;letter-spacing:.01em}
+header h1 b{color:var(--acc)}
+header p{margin:4px 0 10px;color:#bdbdb9;font-size:13px}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+.bar input{flex:1 1 200px;min-height:46px;border-radius:10px;border:0;padding:0 14px;font-size:16px;background:#fff;color:#121212}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-top:10px}
+.chip{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid #444;background:transparent;color:#fff;font-size:14px}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#111;font-weight:700}
+</style>
+<header>
+ <h1><b>HM</b> 保有物件管理（共有用）</h1>
+ <p>「ナビ」でGoogleマップ、「写真」でその物件の写真フォルダ（見る・アップ）が開きます。写真のアップにはGoogleアカウントでのログインが必要です。 <a href="https://drive.google.com/drive/folders/1VmdidBCr6LirNWpNF4ycK83VcFNV1ljO" target="_blank" rel="noopener" style="color:#ff6a00">全物件の写真フォルダ</a></p>
+ <div class="bar"><input id="q" type="search" placeholder="番号・物件名・住所で探す" aria-label="検索"></div>
+ <div class="chips" id="chips"></div>
+</header>
+<style>
+main{padding:16px max(4vw,16px) 40px;max-width:1240px;margin:0 auto}
+.list{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start}
+.no{grid-row:span 3;background:var(--tag);color:#fff;border-radius:10px;min-width:76px;height:76px;display:grid;place-items:center;font:800 34px/1 "Inter Tight",sans-serif;padding:0 8px}
+.no small{display:block;font:700 11px/1 "Noto Sans JP";color:var(--acc);text-align:center;margin-bottom:-14px}
+.nm{font-weight:700;font-size:17px;line-height:1.3}
+.ad{color:var(--mut);font-size:14px}
+.st{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--line);margin-right:6px}
+.st.r{background:var(--acc);border-color:var(--acc);color:#111}
+.row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font-weight:700;font-size:15px;cursor:pointer}
+.btn.nav{background:var(--acc);border-color:var(--acc);color:#111}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.info{grid-column:1/-1;display:grid;gap:6px;margin-top:8px;font-size:15px}
+.info div{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px;border-top:1px dashed var(--line);padding-top:6px}
+.info span{color:var(--mut);font-size:13px}
+.key{font:800 20px/1.2 "Inter Tight","Noto Sans JP",sans-serif;letter-spacing:.06em}
+.work{white-space:pre-wrap}
+.ed{grid-column:1/-1;display:grid;gap:8px;margin-top:8px}
+.ed label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.ed input,.ed textarea,.ed select{font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px 10px;color:var(--ink)}
+.empty,.msg{padding:28px;text-align:center;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:9;font-size:14px}
+.note{font-size:12px;color:var(--mut);margin:18px 0 0}
+</style>
+<main>
+ <div id="list" class="list"><div class="msg">読み込み中…</div></div>
+ <p class="note">お金の情報（家賃・借入など）はこのページには載せていません。キーボックスの番号は社外に広めないでください。</p>
+</main>
+<div id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PH={"kopo": "1Uo7o0voyAFvpKnh4vdciWHZBQDthGa0c", "h55": "1n5UytAmIK--yJtdEoeKsqYiEG9dF1kNG", "h23": "1TxqsylNzYcFOcyIri8zBi5sJAQYyWe7k", "h45": "1dGNhXNQvMoDEkXpvPU_QbpgMAcTIBwRH", "h19": "1hvhU7HRCCS5J97fBEXDtrwYUNB03XHbW", "h16": "1igUStiq4FUR8K_9uhcbWUGDuDmXvt2jm", "h04": "1uGY_wD4ifA3VSY36NnDSG7WPVECPJ0q_", "h40": "1s1M59mlittL6doU6jmKsUgC8I1ZcIoCn", "h07": "1kYU_-YQTKN1Z8P4H7NJShXKufy8nLwS5", "h43": "1SR-U64dDSOANI8SccERWSVAMjxAkbqw_", "h06": "10EwFjOu4Vqp1RxCLw9BL21CyJvsmBXJ4", "grandline": "1jqnPtWbDtlaBwd11U-dtqae-XjWp2POX", "h20": "1C50YtZMFWBpVIIdyEHL8-cKNxWOvPEvF", "h28": "1Jw0ltzRYkitKDsSwIxMPLzVY8SwlVbvs", "h24": "1QSLQBLZOg06qWnrb5mZh_dCG3Nfwd1II", "h26": "1h9hUBxDy1fdIXeHN95Fvj--S-hZqN2lp", "h31": "1EEQ1GzUumwK_yD8DCQIxiaWrDb5OoQmH", "h21": "12-6yrYmaKma5nhJ-3NIULKYOh6yt3Jhq", "h30": "1HISgEvfdNf8OowCnCWGMxIo9Gavtk79c", "royal": "1Qzgq5LKKrNXS9SKvz1KgpeU_GWcCK_VM", "h08": "1u8JEwhQ0AvYluwe2JPOzrwGodsFGqHoR", "h12": "1VovR_Z8sfaP3TmxmnmDhDRfyer0IL8Ev", "h47": "1HYzJh8ml1ExvHKHrB12gPzeL5M2eF9D-", "h48": "1gyDeA5lg7wzE_The3hyV_7o8hC_FInyk", "h17": "12mwyyS02swHKO8hbIprz39-UZLyLyYO8", "h37": "13RRPN6l5JlnwIb43SMZAua2Du5Y3u8Ac", "h02": "1ieWVdk4u-3gohS-pU44oDboMskscu2aK", "h44": "15R6Vo7OkH4SekdVJIw1GnZ383invLTv0", "h41": "1xrfFQ7jhjqVoaRFXEcz8s8PSF4zA8q0o", "h33": "1y4Hr9o4NsJHmbwCtkPqrYI3PoNS6kL1X", "h35": "1QjurM6auRwVFQxQcI6q-p7Z4E0-JG6Jp", "h29": "1sr4JTWhXsdTv8RgZsbevkSn-6Q5ox3js", "h18": "1zoh8iTRal5mDCqxuLmgI-1qYFHi2jRYa", "h39": "18N4Y5IcHTe7fwWe_kSIf4l2yfP7B8aow", "h27": "1DnEMl5it8d7ZCDuM6FSqM9nF01svkwLP", "h36": "1WS6PAZ9X2LSnKPVusmVgZvvtGaorljJZ", "h46": "1Xznum0wUSIV4gSyDPEaVs2LoFJghIdRb", "h15": "1cSiiHKZVYche1-69d3BkO2uxR4p3VpwO", "h38": "1S_U1GzaOA4UoU4Ky_BvHsH4k0x1lPKGk", "h42": "13QYswj6owozWL1y4XUg5GiUREtBtXG_m", "h34": "14xlaMOCz4vBsjKfTA1ppLgCX61PSyXFE", "h05": "1iNofjESy--9XiRa4xK8pLF6NLhNP3v08", "h11": "1Iz7jB_lEM95HizZ3pIKmveRn6X5VAQUt", "h01": "1iQ_6sEP-HZMwr6mMu9_EvJOnVzjRyhMH", "h13": "1gMBgSqOx8bDfbp3rdBe4sXtH8oNhmyRs", "h10": "1Q_IsBe9ccTOOcl32wAaMQqYZOFC2fD5M", "h14": "1DJlRpc3zslvJ-Ec8hjFiFQHlcOeuix70", "h22": "1racywFpmObtqrcwToLD4Mi8DYc6E6qIQ", "h53": "1jL42UsOnqi2BGNc8qo-z_f-WW4d7GNED", "h09": "1eZWcc5WgWeynyEDTdZamEThEOrDQGWCp", "h25": "1OLbvKaDnxLUQQSDxzbqbpoW964RsUNS4", "h03": "1bhNXimuRNTzm7PdZMl4W1rRkLZuc0Hbn", "h32": "10beIb5tfYHdQTGRxnDBnxHyoQ7eXHHWQ", "h49": "1wKpUkYxCjzufz19RBmiHv79SZ-gyCHqT", "h50": "1HmZw3tv4Ut10fefpr0jR1Fp0zzYBqSp7", "h51": "1fU1syeFkBFF5LIFe4YbOgpUdMJHnLuv6", "h52": "1smA7JH6nrkXcHRL_FD0Zqs8aLT7qd9ly", "h54": "19WnKBGPEGjftAlzjjo44mS3yKGhGYwZ4", "h56": "1WDt8BHe4l2LXBSkwc3feHImissGHaBc-", "h57": "1qSAOv3eptJLSCvNrYk0nmvqilMr4_7bS", "h58": "1GgOqLnkJbFl_DF8SBka-H82nCjSf5UsF", "h59": "1pjJh3SYRa9HlhXarYucOgEIY0l6k4ktW", "h60": "1VUXnkRJoaEM6p4Y8mq3YCJy292h3ezo5", "h61": "1sBltHQ3x98OrJjMlDF9XjeZUQF6zm41H"};
+const ST=['リフォーム中','入居中','募集中','保留','土地売却'];
+let IT=[],db=null,q='',fs='すべて',open=null,edit=null,ver=null;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)};
+const nav=x=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(x.lat&&x.lng?x.lat+','+x.lng:x.addr||x.name);
+const ord=x=>/^\d+$/.test(x.no)?+x.no:1000+x.no.charCodeAt(0);
+function chips(){const c={};IT.forEach(x=>c[x.status]=(c[x.status]||0)+1);
+ $('#chips').innerHTML=['すべて',...ST.filter(s=>c[s])].map(s=>`<button class="chip" data-s="${esc(s)}" aria-pressed="${s===fs}">${esc(s)} ${s==='すべて'?IT.length:c[s]}</button>`).join('')}
+function card(x){const o=open===x.id,e=edit===x.id;
+ return `<article class="card" data-id="${esc(x.id)}"><button class="no" data-open="${esc(x.id)}" aria-expanded="${o}" aria-label="No.${esc(x.no)} の詳細">${/^\d+$/.test(x.no)?'<span><small>No.</small><br>':'<span><small>一棟</small><br>'}${esc(x.no)}</span></button>
+ <div class="nm">${esc(x.name)}</div><div>${x.status?`<span class="st ${x.status==='リフォーム中'?'r':''}">${esc(x.status)}</span>`:''}</div><div class="ad">${esc(x.addr||'')}</div>
+ <div class="row"><a class="btn nav" href="${esc(nav(x))}" target="_blank" rel="noopener">ナビ</a>${(x.photo=x.photo||PH[x.id]||'')?`<a class="btn" href="${esc('https://drive.google.com/drive/folders/'+x.photo)}" target="_blank" rel="noopener">写真</a>`:''}<button class="btn" data-open="${esc(x.id)}">${o?'閉じる':'キー・工事メモ'}</button></div>
+ ${o&&!e?`<div class="info"><div><span>キーボックス</span><b class="key">${esc(x.key||'－')}</b></div><div><span>工事内容・メモ</span><div class="work">${esc(x.work||'－')}</div></div></div>`:''}
+ ${e?`<div class="ed"><label>現況<select data-f="status">${ST.map(s=>`<option${s===x.status?' selected':''}>${esc(s)}</option>`).join('')}</select></label><label>キーボックスの番号<input data-f="key" value="${esc(x.key||'')}"></label><label>工事内容・メモ<textarea data-f="work" rows="4">${esc(x.work||'')}</textarea></label><div class="row"><button class="btn nav" data-save="${esc(x.id)}">保存</button><button class="btn" data-cancel="1">やめる</button></div></div>`:''}
+ </article>`}
+function render(){const k=q.trim().toLowerCase();
+ const L=IT.filter(x=>(fs==='すべて'||x.status===fs)&&(!k||[x.no,'no.'+x.no,x.name,x.addr].some(v=>String(v||'').toLowerCase().includes(k)))).sort((a,b)=>ord(a)-ord(b));
+ $('#list').innerHTML=L.map(card).join('')||'<div class="empty">該当する物件がありません</div>';chips()}
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-open],[data-edit],[data-save],[data-cancel],[data-s]');if(!t)return;
+ if(t.dataset.s){fs=t.dataset.s;render();return}
+ if(t.dataset.open){open=open===t.dataset.open?null:t.dataset.open;edit=null;render();return}
+ if(t.dataset.edit){edit=t.dataset.edit;render();return}
+ if(t.dataset.cancel){edit=null;render();return}
+ if(t.dataset.save){const id=t.dataset.save,c=t.closest('.card'),x=IT.find(i=>i.id===id);if(!x)return;
+  const nx={...x};c.querySelectorAll('[data-f]').forEach(f=>nx[f.dataset.f]=f.value.trim());
+  const next=IT.map(i=>i.id===id?nx:i);
+  if(!db){toast('保存できません');return}
+  db.doc('site/list').set({items:next}).then(()=>{toast('保存しました');edit=null}).catch(()=>toast('保存できませんでした（書き換えは社長のアカウントのみ）'))}
+});
+$('#q').addEventListener('input',e=>{q=e.target.value;render()});
+IT=[{"id": "h01", "no": "1", "name": "則松３丁目戸建て", "addr": "福岡県北九州市八幡西区則松３丁目１３−１", "lat": 33.85563, "lng": 130.71584, "status": "入居中", "key": "1214", "work": ""}, {"id": "h02", "no": "2", "name": "東筑2丁目戸建て", "addr": "福岡県北九州市八幡西区東筑２丁目９−２８", "lat": 33.86013, "lng": 130.71329, "status": "入居中", "key": "0930", "work": ""}, {"id": "h03", "no": "3", "name": "門司区畑田町戸建て", "addr": "福岡県北九州市門司区畑田町９−２０", "lat": 33.95232, "lng": 130.97263, "status": "入居中", "key": "0930 or 1214", "work": ""}, {"id": "h04", "no": "4", "name": "田川市新町戸建て", "addr": "福岡県田川市新町５−６", "lat": 33.64209, "lng": 130.80655, "status": "入居中", "key": "0930 or 1214", "work": ""}, {"id": "h05", "no": "5", "name": "遠賀郡戸建て", "addr": "福岡県遠賀郡遠賀町別府２９３５", "lat": 33.84452, "lng": 130.65657, "status": "リフォーム中", "key": "2424", "work": "内装工事"}, {"id": "h06", "no": "6", "name": "中間市戸建て", "addr": "福岡県中間市岩瀬２丁目１３−１", "lat": 33.8313, "lng": 130.70987, "status": "土地売却", "key": "キーボックス無し", "work": ""}, {"id": "h07", "no": "7", "name": "花月園戸建て", "addr": "福岡県北九州市門司区花月園８−４", "lat": 33.94823, "lng": 130.97846, "status": "募集中", "key": "5555", "work": ""}, {"id": "h08", "no": "8", "name": "大分県佐伯市戸建て", "addr": "大分県佐伯市鶴見大字地松浦８４５", "lat": 32.94542, "lng": 131.95619, "status": "入居中", "key": "1214", "work": ""}, {"id": "h09", "no": "9", "name": "嘉麻市鴨生 戸建て", "addr": "福岡県嘉麻市鴨生８０２−７７", "lat": 33.61102, "lng": 130.72994, "status": "保留", "key": "1214", "work": ""}, {"id": "h10", "no": "10", "name": "嘉麻市上山田 戸建て", "addr": "福岡県嘉麻市上山田６８３−１", "lat": 33.54883, "lng": 130.77458, "status": "土地売却", "key": "1214", "work": ""}, {"id": "h11", "no": "11", "name": "瀬板 土地", "addr": "福岡県北九州市八幡西区瀬板２丁目14-24", "lat": 33.86562, "lng": 130.73262, "status": "入居中", "key": "", "work": ""}, {"id": "h12", "no": "12", "name": "畠田 土地", "addr": "福岡県北九州市若松区畠田１丁目１５", "lat": 33.90451, "lng": 130.75412, "status": "募集中", "key": "", "work": ""}, {"id": "h13", "no": "13", "name": "久留米 戸建て", "addr": "福岡県久留米市北野町稲数222-14", "lat": 33.34882, "lng": 130.60542, "status": "募集中", "key": "1214", "work": ""}, {"id": "h14", "no": "14", "name": "行橋市西泉 戸建て", "addr": "福岡県行橋市西泉２丁目５−１３", "lat": 33.71172, "lng": 130.97618, "status": "土地売却", "key": "1214　/　0130", "work": ""}, {"id": "h15", "no": "15", "name": "八幡東区東丸山町戸建", "addr": "福岡県北九州市八幡東区東丸山町12-14", "lat": 33.86054, "lng": 130.814, "status": "募集中", "key": "矢野保有", "work": ""}, {"id": "h16", "no": "16", "name": "八幡西区永犬丸戸建て", "addr": "福岡県北九州市八幡西区永犬丸4丁目13-13-1", "lat": 33.83934, "lng": 130.73288, "status": "リフォーム中", "key": "キーボックスなし", "work": "内装工事"}, {"id": "h17", "no": "17", "name": "門司区田野浦", "addr": "福岡県北九州市門司区田野浦2丁目11-8", "lat": 33.95707, "lng": 130.99379, "status": "募集中", "key": "0216", "work": ""}, {"id": "h18", "no": "18", "name": "大川市新田", "addr": "福岡県大川市新田1035-2", "lat": 33.19733, "lng": 130.3616, "status": "入居中", "key": "0000", "work": ""}, {"id": "h19", "no": "19", "name": "八幡西区瀬板戸建て1", "addr": "福岡県北九州市八幡西区瀬板２丁目14-24", "lat": 33.86562, "lng": 130.73262, "status": "保留", "key": "", "work": ""}, {"id": "h20", "no": "20", "name": "八幡西区瀬板戸建て2", "addr": "福岡県北九州市八幡西区瀬板２丁目14-24", "lat": 33.86562, "lng": 130.73262, "status": "保留", "key": "", "work": ""}, {"id": "h21", "no": "21", "name": "飯塚市下三緒戸建て", "addr": "福岡県飯塚市下三緒1-33", "lat": 33.63373, "lng": 130.71426, "status": "リフォーム中", "key": "0224", "work": ""}, {"id": "h22", "no": "22", "name": "門司区奥田戸建て", "addr": "福岡県北九州市門司区奥田５丁目２−２４", "lat": 33.91208, "lng": 130.95642, "status": "リフォーム中", "key": "1214", "work": ""}, {"id": "h23", "no": "23", "name": "八幡西区若葉３丁目戸建て", "addr": "福岡県北九州市八幡西区若葉３丁目３−４１", "lat": 33.84508, "lng": 130.74303, "status": "土地売却", "key": "0226", "work": ""}, {"id": "h24", "no": "24", "name": "八幡西区若葉３丁目戸建て(2)", "addr": "福岡県北九州市八幡西区若葉3-3-26", "lat": 33.84494, "lng": 130.74329, "status": "土地売却", "key": "", "work": ""}, {"id": "h25", "no": "25", "name": "八幡東区中央２丁目", "addr": "福岡県北九州市八幡東区中央２丁目１６−７", "lat": 33.86592, "lng": 130.81015, "status": "入居中", "key": "", "work": ""}, {"id": "h26", "no": "26", "name": "小倉南区葛原3丁目", "addr": "福岡県北九州市小倉南区葛原3丁目11-26", "lat": 33.84887, "lng": 130.91219, "status": "リフォーム中", "key": "0411", "work": ""}, {"id": "h27", "no": "27", "name": "日の出三丁目戸建て", "addr": "福岡県北九州市八幡東区日の出３丁目14-28", "lat": 33.87288, "lng": 130.82472, "status": "リフォーム中", "key": "", "work": ""}, {"id": "h28", "no": "28", "name": "香春町戸建て", "addr": "福岡県田川郡香春町香春2918-5", "lat": 33.67781, "lng": 130.8385, "status": "リフォーム中", "key": "", "work": ""}, {"id": "h29", "no": "29", "name": "直方市上境戸建て", "addr": "福岡県直方市上境1264-2", "lat": 33.72501, "lng": 130.748, "status": "リフォーム中", "key": "", "work": ""}, {"id": "h30", "no": "30", "name": "風師３丁目戸建て", "addr": "福岡県北九州市門司区風師３丁目1-32", "lat": 33.93543, "lng": 130.95052, "status": "リフォーム中", "key": "", "work": ""}, {"id": "h31", "no": "31", "name": "佐賀市久保田町戸建て", "addr": "佐賀県佐賀市久保田町大字徳万３６８−１", "lat": 33.24401, "lng": 130.23889, "status": "リフォーム中", "key": "", "work": ""}, {"id": "h32", "no": "32", "name": "若松区修多羅2丁目戸建て", "addr": "福岡県北九州市若松区修多羅2丁目10-35", "lat": 33.89954, "lng": 130.80136, "status": "リフォーム中", "key": "", "work": ""}, {"id": "h33", "no": "33", "name": "日の出２丁目AP", "addr": "福岡県北九州市八幡東区日の出２丁目17-20", "lat": 33.87621, "lng": 130.8243, "status": "リフォーム中", "key": "", "work": ""}, {"id": "h34", "no": "34", "name": "八幡東区清田２丁目戸建て", "addr": "福岡県北九州市八幡東区清田２丁目１３−９", "lat": 33.86091, "lng": 130.83846, "status": "リフォーム中", "key": "", "work": ""}, {"id": "h35", "no": "35", "name": "大里桜ケ丘戸建て", "addr": "福岡県北九州市門司区大里桜ケ丘３−２７", "lat": 33.89806, "lng": 130.95819, "status": "リフォーム中", "key": "", "work": ""}, {"id": "h57", "no": "57", "name": "八幡東区西台良町", "addr": "福岡県北九州市八幡東区西台良町3-45", "status": "保留", "key": "", "work": ""}, {"id": "h58", "no": "58", "name": "八幡東区大蔵1丁目", "addr": "福岡県北九州市八幡東区大蔵1丁目", "status": "保留", "key": "", "work": ""}, {"id": "h59", "no": "59", "name": "豊前市八屋", "addr": "福岡県豊前市八屋", "status": "保留", "key": "", "work": ""}, {"id": "h60", "no": "60", "name": "若松区修多羅2丁目戸建（3-13）", "addr": "福岡県北九州市若松区修多羅2丁目3-13", "status": "保留", "key": "", "work": ""}, {"id": "h61", "no": "61", "name": "八幡東区東台良町戸建", "addr": "福岡県北九州市八幡東区東台良町18-17", "status": "保留", "key": "", "work": ""}, {"id": "grandline", "no": "A", "name": "グランドライン緑ヶ丘", "addr": "福岡県北九州市小倉北区緑ケ丘1丁目5-6", "lat": 33.88923, "lng": 130.8604, "status": "入居中", "key": "", "work": ""}, {"id": "royal", "no": "B", "name": "ロイヤルシャトー桃園", "addr": "福岡県北九州市八幡東区桃園2丁目6-43", "lat": 33.86725, "lng": 130.78394, "status": "入居中", "key": "", "work": ""}, {"id": "kopo", "no": "C", "name": "コーポ一城", "addr": "福岡県行橋市行事4丁目", "lat": 33.7367, "lng": 130.97406, "status": "入居中", "key": "", "work": ""}];render();
+}
+</script>
+</body>
+</html>
