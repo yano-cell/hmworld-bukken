@@ -8,7 +8,8 @@
   - `app/houses`（戸建・土地など58件、R8.12.18時点）、`app/inbox`、`bldgs/grandline`・`bldgs/kopo`・`bldgs/royal`（一棟物件）、`kpi/occ`（入居率）、`kpi/cf-<年>`・`kpi/cfp-<年>`（月次CF）、`pay/<年月>`
 - ログイン：支払い管理と同じメールアドレス・パスワード。見るだけのアカウント（財務顧問 柳澤様）は入れない（DBでも読めない）
 - 公開：Netlify プロジェクト `hmworld-bukken`。R8.12.19 公開、社長がログインして確認済み
-  - GitHub とはまだつながっていない。直したら `public/index.html` を Netlify の Deploys 画面にアップロードして公開し、GitHub にも同じものを push する。GitHub 連携は社長がボタンを押す必要があり、後日設定する
+  - R8.12.19 に GitHub（`yano-cell/hmworld-bukken` の main）とつないだ。main に push すると Netlify が自動で公開する（手でアップロードしない）
+  - `netlify.toml` の ignore で、`public/` と `netlify.toml` が変わったときだけ公開する（引継ぎ書だけの変更ではビルドしない）
 
 ## 共有用（職人・スタッフ向け：住所・ナビ・写真・キーボックス・工事メモ）
 - R8.12.19、現場管理アプリ（`yano-cell/hmworld-genba`）の「自社物件」に移した。一覧はこのアプリの `bukken_docs` から自動で作る（金額は出さない）
