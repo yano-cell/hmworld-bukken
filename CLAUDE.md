@@ -14,6 +14,7 @@
 - R8.12.19、現場管理アプリ（`yano-cell/hmworld-genba`）の「自社物件」に移した。一覧はこのアプリの `bukken_docs` から自動で作る（金額は出さない）
 - キー・工事メモ・写真フォルダ・座標は `kyoyu/<物件id>` の行。現場管理で戸建の現況を変えると `app/inbox` の patches に入り、このアプリを開いたときに取り込まれる
 - 現場管理は Netlify の環境変数 `BUKKEN_SB_KEY`（Supabase の secret キー「genba」）で読み書きする
+- 古い共有用：アーティファクトは R8.12.19 に削除。Netlify `hmworld-bukken-kyoyu` は「現場管理アプリに移りました」の案内ページに置き換えた
 
 ## 注意
 - このリポジトリは公開（PUBLIC）。物件の住所やキーボックス番号をファイルに書かない（データは Supabase に置く）
