@@ -46,7 +46,7 @@ main{padding:22px max(4vw,16px) 60px;max-width:1320px;margin:0 auto}
 <header>
   <div class="hrow">
     <div class="brand"><h1>保有物件管理</h1><p>株式会社HM WORLD　<span id="today"></span>　<span class="state" id="state">データを読み込み中…</span></p></div>
-    <div class="hact"><a class="btn dark" id="drvRoot" target="_blank" rel="noopener">資料フォルダ（Googleドライブ）</a><button class="btn dark" id="expBank">銀行提出用Excel</button><button class="btn dark" id="expAll">社内用Excel（接道含む）</button></div>
+    <div class="hact"><a class="btn dark" id="drvRoot" target="_blank" rel="noopener">資料フォルダ（Googleドライブ）</a><button class="btn dark" id="expBank">銀行提出用Excel</button><button class="btn dark" id="expAll">社内用Excel（接道含む）</button><button class="btn dark" id="expSuumo">SUUMO入稿データ（Excel）</button><button class="btn dark" id="impSuumo">SUUMO入稿Excelを取り込む</button><input type="file" id="impSuumoFile" accept=".xlsx" hidden></div>
   </div>
   <nav aria-label="画面切替">
     <button class="tab" data-v="summary">総括</button>
@@ -561,11 +561,22 @@ function vRoad(){const cnt={};H.forEach(h=>{const r=h.rebuild||'未入力';cnt[r
 const DOCK=['調査シート','評価公課証明書','住宅地図','道路種別','建物謄本','土地謄本','公図'];
 const MGL=()=>{const d=['(有)不動産総合サービスセンター'];[...H,...BL].forEach(x=>{if(x.mgmt&&!d.includes(x.mgmt))d.push(x.mgmt)});return d};
 const fld=(l,k,v,t='text',w)=>`<label class="${w?'w':''}">${esc(l)}${t==='mgmt'?`<select data-f="${k}" onchange="if(this.value==='__new'){const t=document.createElement('input');t.dataset.f=this.dataset.f;t.placeholder='管理会社名を入力';this.replaceWith(t);t.focus()}"><option value="">（未設定）</option>${MGL().map(m=>`<option ${m===v?'selected':''}>${esc(m)}</option>`).join('')}<option value="__new">＋ 新しい管理会社を追加…</option></select>`:t==='area'?`<textarea data-f="${k}" rows="2">${esc(v??'')}</textarea>`:t==='status'?`<select data-f="${k}">${ST.map(s=>`<option ${s===v?'selected':''}>${s}</option>`).join('')}</select>`:`<input data-f="${k}" type="${t==='n'?'text':t}" ${t==='n'?'inputmode="numeric"':''} value="${esc(t==='n'&&v!=null?Number(v).toLocaleString('ja-JP'):v??'')}">`}</label>`;
+/* SUUMO入稿（管理会社に渡す様式「Suumo入稿データ」）の項目。物件の h.sm に入れる。金額は円 */
+const SMO={pet:['可（相談）','可','否'],park:['付無料','近隣','無し'],water:['公営','井戸'],sewer:['公共下水','浄化槽','汲取式'],gas:['プロパン','都市ガス']};
+const SNK=['cam','deposit','keyMoney','petRent','area'];
+const sf=(l,k,v,t,w)=>`<label class="${w?'w':''}">${esc(l)}${Array.isArray(t)?`<select data-s="${k}"><option value="">（未記入）</option>${t.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`:t==='area'?`<textarea data-s="${k}" rows="2">${esc(v??'')}</textarea>`:`<input data-s="${k}" ${t==='n'?'inputmode="decimal"':''} ${t&&t.ph?`placeholder="${esc(t.ph)}"`:''} value="${esc(t==='n'&&v!=null?Number(v).toLocaleString('ja-JP'):v??'')}">`}</label>`;
+const smBox=h=>{const s=h.sm||{};return `<fieldset><legend>SUUMO入稿（管理会社に渡す様式）</legend><p class="lbl">「SUUMO入稿データ（Excel）」に出る項目です。敷金・礼金・共益費が空欄なら0円、ペットが空欄なら「可（相談）」、面積が空欄なら建物面積で出します。賃料は入居中なら月額賃料、それ以外は募集賃料を使います。</p><div class="fg">
+ ${sf('階建（何階建てか・数字）','floors',s.floors,{ph:'例：2'})}${sf('築年月','built',s.built,{ph:'例：1967-10（月不明なら 1967）'})}${sf('間取り','lay',s.lay,{ph:'例：3LDK'})}${sf('面積㎡（空欄なら建物面積）','area',s.area,'n')}
+ ${sf('ペット飼育','pet',s.pet,SMO.pet)}${sf('ペット飼育時の賃料（円・空欄なら同額）','petRent',s.petRent,'n')}${sf('共益費（円）','cam',s.cam,'n')}${sf('敷金（円）','deposit',s.deposit,'n')}${sf('礼金（円）','keyMoney',s.keyMoney,'n')}
+ ${sf('駐車場','park',s.park,SMO.park)}${sf('駐車場の補足（台数・近隣の月額と距離）','parkNote',s.parkNote,{ph:'例：3台／5,564円（286m）'})}
+ ${sf('上水道','water',s.water,SMO.water)}${sf('下水','sewer',s.sewer,SMO.sewer)}${sf('ガス','gas',s.gas,SMO.gas)}
+ ${sf('その他初期費用（例：鍵交換1.65万円(税込)）','initCost',s.initCost,'area',1)}${sf('その他設備（例：エアコン1基、モニター付インターホン）','equip',s.equip,'area',1)}${sf('その他引継ぎ事項（管理会社へ）','memo',s.memo,'area',1)}</div></fieldset>`};
 const NK=['scrivener','regTax','acqTax','no','units','rent','ask','price','fees','land','bldg','tax','fude','landArea','bldgArea','loan','pay','bal','rate'];
 /* 新しい物件の No.：戸建・土地と一棟物件で通し番号（現場管理の F 番号と同じにするため） */ const nextNo=()=>Math.max(0,...H.map(x=>N(x.no)),...BL.map(x=>N(x.no)))+1; function openH(id){const isNew=!id;const h=isNew?{id:'h'+Date.now(),no:nextNo(),status:'リフォーム中',kind:'戸建',reform:[]}:JSON.parse(JSON.stringify(H.find(x=>x.id===id)));
  h.reform=h.reform||[];
  const d=$('#dlg');const draw=()=>{d.innerHTML=`<div class="hrow"><h3>${isNew?'物件を追加':'No.'+esc(h.no)+' '+esc(h.name)}</h3><span class="hact">${glink(h,'Googleマップで見る')}${phl(h)}${adl(h)}${dlink(hUrl(h),'Googleドライブのフォルダを開く')}</span></div>
  <fieldset><legend>基本</legend><div class="fg">${fld('No','no',h.no,'n')}${fld('物件名','name',h.name)}${fld('所在地','addr',h.addr,'text',1)}${fld('種別','kind',h.kind)}${fld('構造','struct',h.struct)}${fld('戸数','units',h.units,'n')}${fld('現況','status',h.status,'status')}${fld('月額賃料（入居中）','rent',h.rent,'n')}${fld('入居日','moveIn',h.moveIn,'date')}${fld('管理会社','mgmt',h.mgmt,'mgmt')}${fld('SUUMOの掲載URL','suumo',h.suumo,'text',1)}${fld('ジモティーの掲載URL','jimoty',h.jimoty,'text',1)}${fld('募集賃料（月額）','ask',h.ask,'n')}${fld('取得日','date',h.date,'date')}${fld('GoogleドライブのフォルダURL（空欄なら会社の共有ドライブの物件フォルダを開きます）','driveUrl',h.driveUrl,'text',1)}</div></fieldset>
+ ${smBox(h)}
  <fieldset><legend>金額・評価・税</legend><div class="fg">${fld('物件価格（清算金含む）','price',h.price,'n')}${fld('取得諸費用','fees',h.fees,'n')}${fld('評価額 土地','land',h.land,'n')}${fld('評価額 建物','bldg',h.bldg,'n')}${fld('固定資産税等（年）','tax',h.tax,'n')}${fld('土地面積㎡','landArea',h.landArea,'n')}${fld('建物面積㎡','bldgArea',h.bldgArea,'n')}</div></fieldset>
  <fieldset><legend>取得時の費用・不動産取得税</legend><div class="fg">${fld('司法書士報酬','scrivener',h.scrivener,'n')}${fld('登録免許税等（実費含む）','regTax',h.regTax,'n')}${fld('不動産取得税（通知書の額）','acqTax',h.acqTax,'n')}${fld('不動産取得税 納期限','acqTaxDue',h.acqTaxDue,'date')}${fld('不動産取得税 納付日','acqTaxPaid',h.acqTaxPaid,'date')}${fld('不動産取得税メモ','acqTaxMemo',h.acqTaxMemo,'text',1)}</div><p class="lbl">不動産取得税の予想額：${estTax(h)!=null?yen(estTax(h))+'円（概算）':'評価額が入ると計算します'}／通知書が届く目安：${esc(taxWin(h))}</p></fieldset>
  <fieldset><legend>接道・再建築</legend><div class="fg">${fld('地番','chiban',h.chiban,'text',1)}${fld('筆数','fude',h.fude,'n')}${fld('道路種別','road',h.road)}${fld('接道方向・公道/私道','roadDir',h.roadDir)}${fld('幅員','width',h.width)}${fld('接道長さ','frontage',h.frontage)}${fld('セットバック','setback',h.setback)}${fld('再建築','rebuild',h.rebuild)}${fld('判定の根拠・注意点','rebuildNote',h.rebuildNote,'area',1)}</div></fieldset>
@@ -574,6 +585,7 @@ const NK=['scrivener','regTax','acqTax','no','units','rent','ask','price','fees'
  <div id="hrf">${refTable(h.reform,'g')}</div>
  <div class="dfoot">${isNew?'':'<button class="btn del" id="delH">この物件を削除</button>'}<span class="sp"></span><button class="btn" id="cx">閉じる</button><button class="btn pri" id="ok">保存</button></div>`;
  const pull=()=>{d.querySelectorAll('[data-f]').forEach(e=>{const k=e.dataset.f;h[k]=NK.includes(k)?pn(e.value):(e.value.trim()||null)});
+  const sm=d.querySelectorAll('[data-s]');if(sm.length){h.sm=h.sm||{};sm.forEach(e=>{const k=e.dataset.s;h.sm[k]=SNK.includes(k)?pn(e.value):(e.value.trim()||null)})}
   d.querySelectorAll('[data-g]').forEach(tr=>{const r=h.reform[+tr.dataset.g];tr.querySelectorAll('[data-k]').forEach(e=>{r[e.dataset.k]=e.dataset.k==='amount'?pn(e.value):e.value||null})})};
  $('#addG').onclick=()=>{pull();h.reform.push({date:null,item:'',vendor:'',amount:null});draw()};
  d.querySelectorAll('[data-delg]').forEach(b=>b.onclick=()=>{pull();h.reform.splice(+b.dataset.delg,1);draw()});
@@ -641,6 +653,77 @@ async function exp(internal){if(typeof XLSX==='undefined'){toast('Excel出力の
  const ymd=`${td.getFullYear()}${String(td.getMonth()+1).padStart(2,'0')}${String(td.getDate()).padStart(2,'0')}`;
  try{await dl.save({filename:`HM_WORLD_保有物件一覧_${internal?'社内用':'銀行提出用'}_${ymd}.xlsx`,data:buf});toast('Excelを保存しました')}catch(e){if(e&&e.code!=='declined')toast('保存できませんでした')}}
 $('#expBank').onclick=()=>exp(false);$('#expAll').onclick=()=>exp(true);
+
+/* SUUMO入稿データ（管理会社に渡す様式「Suumo入稿データ.xlsx」と同じ並び）。全物件（購入予定以外）を1シートずつ＋一覧 */
+const MISS='（未記入）';
+const man=v=>v==null||v===''?null:Number((Number(v)/10000).toFixed(4));
+const pick=(opts,v)=>opts.map(o=>o===v?`【${o}】`:o).join('　・　')+(v&&opts.includes(v)?'':'　'+MISS);
+const smKind=k=>/戸建/.test(k||'')?'戸建':/アパート/.test(k||'')?'アパート':/マンション/.test(k||'')?'マンション':k?'その他':null;
+const smStruct=s=>{s=String(s||'');return /軽量/.test(s)?'軽量鉄骨':/SRC|鉄骨鉄筋/.test(s)?'SRC':/RC|鉄筋/.test(s)?'RC':/鉄骨/.test(s)?'鉄骨':/木/.test(s)?'木造':null};
+const smBuilt=b=>{const m=String(b||'').match(/(\d{4})(?:\D+(\d{1,2}))?/);return m?{y:m[1],m:m[2]?Number(m[2]):null}:null};
+const smRent=h=>h.status==='入居中'?h.rent:(h.ask??h.rent);
+const smTarget=h=>/土地/.test(h.kind||'')||/土地/.test(h.name||'')||h.status==='土地売却'?'対象外の見込み':'対象';
+const lines=(t,n)=>{const a=String(t||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(a.length>n)a.splice(n-1,a.length,a.slice(n-1).join('／'));while(a.length<n)a.push('');return a.map(x=>[x])};
+function smSheet(h){const s=h.sm||{},rent=smRent(h),area=s.area??h.bldgArea,b=smBuilt(s.built),k=smKind(h.kind),pr=s.petRent??rent;
+ const dep=(l,v)=>[l,man(v??0),'万円',s.pet==='否'?'':`ペット飼育時：　${man(v??0)}　万円`];
+ const park=s.park==='近隣'?`付無料　・　【近隣　${s.parkNote||'　　　円'}】　・　無し`:s.park?pick(SMO.park,s.park).replace('近隣','近隣　　　　　　円')+(s.parkNote?`　（${s.parkNote}）`:''):'付無料　・　近隣　　　　　　円　・　無し　'+MISS;
+ const memo=[...String(s.memo||'').split(/\r?\n/).filter(x=>x.trim()),'保有物件管理の現況：'+(h.status||'')+(h.status==='入居中'&&h.rent?`（現賃料 ${yen(h.rent)}円）`:''),...(h.suumo?['現在のSUUMO掲載：'+h.suumo]:[])];
+ return [['Suumo 入稿データ'],[],[],['物件名：',h.name||''],
+  ['階建：',s.floors?String(s.floors).replace(/階建て?$/,'')+'階建て':'階建て　'+MISS,'',k==='戸建'?'－（戸建）':'　　階部分','','号室'],
+  ['所在地：',h.addr||MISS],['物件種別：　'+pick(['戸建','マンション','アパート','その他'],k)],['構造：　'+pick(['木造','SRC','RC','軽量鉄骨','鉄骨'],smStruct(h.struct))],
+  ['築年月：',b?`西暦 ${b.y}年${b.m?' '+b.m+'月':''}`:MISS],['ペット飼育の可否：　'+(s.pet==='否'?'可　・　【否】':`【${s.pet||'可（相談）'}】　・　否`)],
+  ['賃料：',man(rent)??MISS,'万円',s.pet==='否'?'':`ペット飼育時：　${man(pr)??''}　万円${s.petRent==null?'（同額）':''}`],['共益費：',man(s.cam??0),'万円'],dep('敷金：',s.deposit),dep('礼金：',s.keyMoney),
+  ['その他初期費用項目：(例：鍵交換1.65万円(税込)等)'],...lines(s.initCost,3),
+  ['駐車場：　'+park],['間取り：',s.lay||MISS],['面積：',area!=null?area+'㎡':MISS],[],
+  ['【ライフライン関係】'],['上水道：　'+pick(['井戸','公営'],s.water)],['下水：　'+pick(['汲取式','浄化槽','公共下水'],s.sewer)],['ガス：　'+pick(['プロパン','都市ガス'],s.gas)],[],
+  ['【その他設備】'],['(例：エアコン1基、モニター付インターホン有等)'],...lines(s.equip,4),['【その他引継ぎ事項】'],...memo.map(x=>[x])]}
+const smMissing=h=>{const s=h.sm||{},m=[];if(!s.floors)m.push('階建');if(!smStruct(h.struct))m.push('構造');if(!smBuilt(s.built))m.push('築年月');if(smRent(h)==null)m.push('賃料');if(!s.park)m.push('駐車場');if(!s.lay)m.push('間取り');if((s.area??h.bldgArea)==null)m.push('面積');if(!s.water)m.push('上水道');if(!s.sewer)m.push('下水');if(!s.gas)m.push('ガス');if(!s.equip)m.push('設備');return m};
+async function expSuumo(){if(typeof XLSX==='undefined'){toast('Excel出力の準備ができていません');return}
+ if(!loaded.h){toast('物件の読み込みが終わってから押してください');return}
+ const dl=await claude.use('downloads');if(!dl){toast('この画面ではダウンロードできません');return}
+ const L=H.filter(OWN).slice().sort((a,b)=>N(a.no)-N(b.no));if(!L.length){toast('物件がありません');return}
+ const wb=XLSX.utils.book_new(),used=new Set();
+ const ws0=XLSX.utils.aoa_to_sheet([[`SUUMO入稿データ（保有物件 ${L.length}件）　${jf.format(new Date())}作成`],['各シートは「Suumo入稿データ.xlsx」の様式。（未記入）＝アプリに未入力。【】＝選択した項目。敷金・礼金・共益費の空欄は0円、ペットの空欄は可（相談）で出力。保有物件管理アプリから自動作成'],
+  ['No','物件名','状況','掲載対象','賃料（円）','間取り','面積（㎡）','築年月','上水道','下水','ガス','駐車場','未記入の項目'],
+  ...L.map(h=>{const s=h.sm||{},b=smBuilt(s.built);return [h.no,h.name,h.status,smTarget(h),smRent(h)??null,s.lay||null,s.area??h.bldgArea??null,b?b.y+'年'+(b.m?b.m+'月':''):null,s.water||null,s.sewer||null,s.gas||null,s.park?s.park+(s.parkNote?'（'+s.parkNote+'）':''):null,smMissing(h).join('、')||null]})]);
+ ws0['!cols']=[5,26,12,14,10,10,10,10,8,10,10,22,50].map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws0,'一覧');
+ L.forEach(h=>{let n='No'+String(h.no??'').padStart(2,'0');if(h.no==null||used.has(n))n=(h.name||h.id).slice(0,25);let m=n,i=2;while(used.has(m))m=n.slice(0,27)+'_'+i++;used.add(m);
+  const ws=XLSX.utils.aoa_to_sheet(smSheet(h));ws['!cols']=[22,16,6,30,4,8,4,4,4].map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,m)});
+ const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'}),ymd=`${td.getFullYear()}${String(td.getMonth()+1).padStart(2,'0')}${String(td.getDate()).padStart(2,'0')}`;
+ try{await dl.save({filename:`SUUMO入稿データ_保有物件_${ymd}.xlsx`,data:buf});toast('SUUMO入稿データを保存しました')}catch(e){if(e&&e.code!=='declined')toast('保存できませんでした')}}
+$('#expSuumo').onclick=expSuumo;
+
+/* 前に作ったSUUMO入稿Excel（1物件1シートの様式）を読み、アプリの空欄だけを埋める */
+const nz=s=>String(s||'').replace(/[\s　]/g,'');
+function smParse(ws){const A={},B={};const R=XLSX.utils.decode_range(ws['!ref']||'A1');
+ for(let r=R.s.r;r<=R.e.r;r++){const a=ws[XLSX.utils.encode_cell({r,c:0})],b=ws[XLSX.utils.encode_cell({r,c:1})];A[r]=a?String(a.v).trim():'';B[r]=b?String(b.v).trim():''}
+ const row=p=>{for(const r in A)if(A[r].startsWith(p))return +r;return -1};const sel=t=>{const m=String(t||'').match(/【([^】]+)】/);return m?m[1].trim():null};
+ const between=(a,b)=>{const x=row(a),y=row(b);if(x<0||y<0)return null;const v=[];for(let r=x+1;r<y;r++)if(A[r]&&!/^\(例：/.test(A[r]))v.push(A[r]);return v.join('\n')||null};
+ const mn=t=>{const v=pn(String(t||'').replace(/[　\s]/g,''));return v==null?null:Math.round(v*10000)};
+ const nm=B[row('物件名')];if(!nm)return null;const o={};
+ const fl=(B[row('階建')]||'').match(/(\d+)\s*階建/);if(fl)o.floors=fl[1];
+ const bt=(B[row('築年月')]||'').match(/(\d{4})\s*年(?:\s*(\d{1,2})\s*月)?/);if(bt)o.built=bt[1]+(bt[2]?'-'+bt[2].padStart(2,'0'):'');
+ const pt=sel(A[row('ペット')]);if(pt)o.pet=SMO.pet.includes(pt)?pt:'可（相談）';
+ [['共益費','cam'],['敷金','deposit'],['礼金','keyMoney']].forEach(([l,k])=>{const r=row(l);if(r>=0){const v=mn(B[r]);if(v!=null)o[k]=v}});
+ const ic=between('その他初期費用','駐車場');if(ic)o.initCost=ic;
+ const pk=A[row('駐車場')]||'',ps=sel(pk);if(ps){const t=SMO.park.find(x=>ps.startsWith(x));if(t){o.park=t;const rest=(ps.slice(t.length)+' '+((pk.split('】').pop().match(/（([^）]+)）/)||[])[1]||'')).trim();if(rest)o.parkNote=rest}}
+ const ly=B[row('間取り')];if(ly)o.lay=ly;const ar=pn(String(B[row('面積')]||'').replace(/㎡|m2/g,''));if(ar!=null)o.area=ar;
+ [['上水道','water'],['下水','sewer'],['ガス','gas']].forEach(([l,k])=>{const v=sel(A[row(l)]);if(v&&SMO[k].includes(v))o[k]=v});
+ const eq=between('【その他設備】','【その他引継ぎ事項】');if(eq)o.equip=eq;
+ return {name:nm,set:o}}
+$('#impSuumo').onclick=()=>{if(!loaded.h){toast('物件の読み込みが終わってから押してください');return}$('#impSuumoFile').value='';$('#impSuumoFile').click()};
+$('#impSuumoFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(typeof XLSX==='undefined'){toast('Excelの読み込みの準備ができていません');return}
+ let wb;try{wb=XLSX.read(await f.arrayBuffer(),{type:'array'})}catch(er){toast('Excelを読めませんでした');return}
+ const plan=[],miss=[];
+ wb.SheetNames.forEach(sn=>{const p=smParse(wb.Sheets[sn]);if(!p)return;const sno=Number((sn.match(/^No0*(\d+)$/)||[])[1]);
+  const h=H.find(x=>nz(x.name)===nz(p.name))||(sno?H.find(x=>N(x.no)===sno&&nz(x.name).slice(0,3)===nz(p.name).slice(0,3)):null);
+  if(!h){miss.push(p.name);return}const cur=h.sm||{},add={};
+  Object.entries(p.set).forEach(([k,v])=>{if(cur[k]!=null&&cur[k]!=='')return;if(k==='area'&&h.bldgArea!=null&&Number(h.bldgArea)===v)return;add[k]=v});
+  if(Object.keys(add).length)plan.push([h,add])});
+ if(!plan.length){toast(miss.length?'アプリの物件と名前が合いませんでした：'+miss.join('、'):'新しく入れる項目はありませんでした（すでに入力済み）');return}
+ const n=plan.reduce((a,[,x])=>a+Object.keys(x).length,0);
+ if(!confirm(`${plan.length}件の物件のSUUMO入稿項目（${n}項目）に、Excelの内容を入れます。\nすでに入力してある項目は変えません。${miss.length?'\n\nアプリに見つからなかった物件：'+miss.join('、'):''}\n\n入れてよろしいですか？`))return;
+ plan.forEach(([h,add])=>{h.sm=Object.assign({},h.sm||{},add)});saveH();render();toast(`${plan.length}件の物件に取り込みました`)};
 
 /* 起動 */
 view=location.hash.slice(1)||'summary';render();
