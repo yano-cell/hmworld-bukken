@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>保有物件管理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 帳簿のように正確で落ち着いた業務ツール。数字が主役
+   IDEA: 計器盤。総括は一本の目盛り（現況→満室想定）に収入を載せる
+   PICTURE: 月額収入の大きな表示と、現況／満室の横長スケール
+   COLOUR and TYPE: アルミ #e9eaec・黒・オレンジの指針 #ff4f00／夜 #141517。Geist＋Noto Sans JP
+   LAYOUT: 上部タブ→各画面は表が中心。スマホでは縦積み */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f23);--ink:light-dark(#111214,#ececee);--mut:light-dark(#5b5f66,#9aa0a8);--line:light-dark(#d4d6da,#2c2f35);--acc:#ff4f00;--ok:light-dark(#1f7a4d,#5fd39a);--warn:light-dark(#b42318,#ff8a7a);--soft:light-dark(#f4f5f6,#24272c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Geist","Noto Sans JP",system-ui,sans-serif;overflow-x:clip;font-feature-settings:"tnum"}
+h1,h2,h3{margin:0;line-height:1.2;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#111214;color:#f1f1f2;padding:14px max(4vw,16px) 0}
+.hrow{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.brand h1{font-size:22px;font-weight:600}.brand p{margin:2px 0 0;color:#a4a8ae;font-size:13px}
+.hact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.state{font-size:12px;color:#a4a8ae}
+.btn{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500}
+.btn:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.dark{background:#26282c;border-color:#3a3d42;color:#f1f1f2}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13px}
+.btn.del{color:var(--warn)}
+nav{display:flex;gap:4px;margin-top:12px;overflow-x:auto}
+.tab{flex:0 0 auto;background:none;border:0;color:#a4a8ae;padding:10px 14px;min-height:44px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:500}
+.tab[aria-current=page]{color:#fff;border-bottom-color:var(--acc)}
+main{padding:22px max(4vw,16px) 60px;max-width:1320px;margin:0 auto}
+.msg{padding:12px 14px;border-radius:8px;background:var(--card);border:1px solid var(--line);margin-bottom:14px}
+.msg.warn{border-color:var(--warn)}
+</style>
+<header>
+  <div class="hrow">
+    <div class="brand"><h1>保有物件管理</h1><p>株式会社HM WORLD　<span id="today"></span>　<span class="state" id="state">データを読み込み中…</span></p></div>
+    <div class="hact"><a class="btn dark" id="drvRoot" target="_blank" rel="noopener">資料フォルダ（Googleドライブ）</a><button class="btn dark" id="expBank">銀行提出用Excel</button><button class="btn dark" id="expAll">社内用Excel（接道含む）</button></div>
+  </div>
+  <nav aria-label="画面切替">
+    <button class="tab" data-v="summary">総括</button>
+    <button class="tab" data-v="houses">戸建・土地</button>
+    <button class="tab" data-v="buildings">一棟物件</button>
+    <button class="tab" data-v="road">接道・再建築</button>
+    <button class="tab" data-v="map">地図</button>
+    <button class="tab" data-v="contract">入居・契約・保険</button>
+    <button class="tab" data-v="pay">入金チェック</button>
+    <button class="tab" data-v="pl">収支・修繕</button>
+    <button class="tab" data-v="sale">売却試算</button>
+    <button class="tab" data-v="kpi">経営分析</button>
+  </nav>
+</header>
+<main id="main"><div class="msg">データを読み込んでいます…</div></main>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;margin-bottom:18px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.big{font-size:clamp(34px,5vw,52px);font-weight:600;line-height:1.05;letter-spacing:-.01em}
+.lbl{color:var(--mut);font-size:13px}
+.scale{position:relative;height:56px;margin:22px 0 8px;border-bottom:2px solid var(--ink)}
+.scale .fill{position:absolute;left:0;bottom:0;height:22px;background:var(--ink);border-radius:3px 3px 0 0}
+.scale .full{position:absolute;left:0;bottom:0;height:22px;border:1px dashed var(--mut);border-bottom:0;border-radius:3px 3px 0 0}
+.scale .ptr{position:absolute;bottom:-8px;width:2px;height:62px;background:var(--acc)}
+.scale .ptr span{position:absolute;top:-4px;left:6px;font-size:12px;color:var(--acc);white-space:nowrap;font-weight:600}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:var(--soft);border-radius:10px;padding:12px}
+.kpi b{display:block;font-size:20px;font-weight:600;white-space:nowrap}
+.kpi.alert b{color:var(--warn)}
+h2{font-size:19px;font-weight:600;margin:26px 0 10px}
+table{width:100%;border-collapse:collapse;background:var(--card);font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{background:#111214;color:#f1f1f2;font-weight:500;font-size:13px;white-space:nowrap;position:sticky;top:0}
+tfoot td{font-weight:600;background:var(--soft);border-top:2px solid var(--ink)}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--ink)}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;white-space:nowrap;border:1px solid var(--line)}
+.p-入居中,.p-可,.p-稼働中{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.p-募集中,.p-空室{border-color:var(--acc);color:var(--acc)}
+.p-購入予定{border-style:dashed}
+.p-不可,.p-判定不可{border-color:var(--warn);color:var(--warn)}
+.todo li{margin:3px 0}
+.todos{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:18px}
+.td{padding:12px 14px}.td summary{cursor:pointer;display:flex;align-items:baseline;gap:10px;list-style:none;min-height:32px}.td summary::-webkit-details-marker{display:none}
+.td summary b{font-size:26px;line-height:1}.td summary span{font-weight:600}
+.tl{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:320px;overflow:auto}
+.ti{display:flex;justify-content:space-between;gap:8px;text-align:left;background:var(--soft);border:0;border-radius:8px;padding:8px 10px;min-height:40px;cursor:pointer;font-size:14px;color:var(--ink)}.ti small{color:var(--mut);text-align:right}
+.sel label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:2px}.sel select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:15px;padding:0 8px;color:var(--ink)}
+.ct .cell{min-width:110px}.ct input[type=date].cell{min-width:140px}
+.paylist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.pay{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;cursor:pointer}.pay span{flex:1}.pay input{width:22px;height:22px}.pay.ok{background:var(--soft);border-color:var(--ink)}
+.plg{display:flex;flex-direction:column;gap:6px}.plr{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 8em;gap:10px;align-items:center;font-size:13px}
+.pln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plb{display:flex;flex-direction:column;gap:2px}.plb i{display:block;height:7px;border-radius:3px;min-width:1px}.plb .in{background:var(--ink)}.plb .ex{background:var(--mut);opacity:.6}
+.plv{text-align:right;white-space:nowrap;font-weight:600}.plv.neg{color:var(--warn)}
+@media(max-width:600px){.plr{grid-template-columns:minmax(0,1fr) 7em}.plb{grid-column:1/-1;order:3}}
+
+.hcards{display:none}.nw{white-space:nowrap}
+@media(max-width:700px){.hcards{display:grid;gap:10px}.htable{display:none}.hc{cursor:pointer}}
+.map{width:100%;height:auto;display:block;background:var(--soft);border-radius:8px}.map .ref{font-size:22px;fill:var(--mut);opacity:.7}.map .pl{font-size:15px;fill:var(--ink);font-weight:600}
+.pin{cursor:pointer}.pin.on circle{stroke:var(--acc);stroke-width:4}.pin:focus{outline:none}.pin:focus circle{stroke:var(--acc)}
+
+tr.tot td{background:var(--soft)}td.warn{color:#c0392b;font-weight:600}
+</style>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.tools input[type=search]{min-height:42px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:16px;flex:1 1 220px}
+.chip{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:13px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.bcard{cursor:pointer;text-align:left}
+.bcard h3{font-size:18px;margin-bottom:4px}
+.mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:12px;font-size:13px}
+.mini b{display:block;font-size:16px}
+.cell{width:100%;min-width:72px;min-height:34px;padding:2px 6px;border:1px solid transparent;border-radius:6px;background:transparent;font-size:14px}
+.cell:hover{border-color:var(--line)}.cell.n{text-align:right}
+td select.cell{min-width:96px}
+.info{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 18px;font-size:14px}
+.info div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}
+.info span{color:var(--mut);white-space:nowrap}
+.dlink{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+.back{background:none;border:0;color:var(--mut);cursor:pointer;padding:6px 0;min-height:40px}
+</style>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:9;overflow:auto}
+.modal.on{display:flex}
+.dlg{background:var(--card);border-radius:14px;max-width:860px;width:100%;padding:20px}
+.dlg h3{font-size:19px;margin-bottom:12px}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px}
+.fg label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
+.fg label.w{grid-column:1/-1}
+.fg input,.fg select,.fg textarea{min-height:42px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;color:var(--ink)}
+fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 4px;margin:10px 0 0}
+legend{font-weight:600;padding-right:8px}
+.dfoot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+.dfoot .sp{flex:1}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111214;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;display:none;z-index:10}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- ログインと保存先（令和8年12月18日 Claudeのアーティファクトから移行）
+     画面のコードはアーティファクト版のまま。claude.use('db') と claude.use('downloads') を、
+     支払い管理と同じ Supabase（bukken_docs テーブル）とファイル保存に置き換えている。 -->
+<style>
+#bkGate{position:fixed;inset:0;z-index:100;background:#F3F5F7;display:flex;align-items:center;justify-content:center;padding:24px;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+#bkGate[hidden]{display:none}
+#bkGate form{width:100%;max-width:360px;background:#fff;border:1px solid #DFE5EB;border-radius:14px;padding:26px 22px;display:flex;flex-direction:column;gap:6px;color:#18242F}
+#bkGate h2{margin:0 0 2px;font-size:18px}
+#bkGate .s{margin:0 0 12px;font-size:12px;color:#8D99A4}
+#bkGate label{font-size:12px;color:#63727F;margin-top:8px}
+#bkGate input{font:inherit;padding:9px 10px;border:1px solid #C8D2DC;border-radius:8px}
+#bkGate button{margin-top:16px;padding:10px;border:0;border-radius:8px;background:#1F5FA9;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+#bkGate .e{margin-top:10px;background:#FBE8E5;color:#AC3229;border-radius:8px;padding:8px 10px;font-size:12px}
+#bkOut{position:fixed;right:12px;bottom:12px;z-index:50;font-size:12px;padding:5px 12px;border-radius:999px;border:1px solid #C8D2DC;background:#fff;color:#63727F;cursor:pointer}
+</style>
+<div id="bkGate"><form id="bkForm">
+  <h2>保有物件管理</h2><p class="s">株式会社HM WORLD　月末支払い管理と同じメールアドレス・パスワードで入れます</p>
+  <label for="bkEmail">メールアドレス</label><input type="email" id="bkEmail" autocomplete="username" required>
+  <label for="bkPass">パスワード</label><input type="password" id="bkPass" autocomplete="current-password" required>
+  <button type="submit" id="bkBtn">ログイン</button><div class="e" id="bkErr" hidden></div>
+</form></div>
+<button type="button" id="bkOut" hidden>ログアウト</button>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+(function(){
+"use strict";
+var sb=window.supabase.createClient("https://cegzoacrhqmyqlbalvda.supabase.co","sb_publishable_7SX7fMhJEO4Yf-zduLBKwA_7Hf5F5cr");
+var T="bukken_docs", me="", cache={}, subs=[], readyRes, ready=new Promise(function(r){readyRes=r;});
+function clone(v){return v==null?v:JSON.parse(JSON.stringify(v));}
+function depth(p){return p.split("/").length;}
+function snapDoc(p){var has=Object.prototype.hasOwnProperty.call(cache,p);return {id:p.split("/").pop(),exists:has,data:function(){return has?clone(cache[p]):undefined;}};}
+function inCol(p,c){return p.indexOf(c+"/")===0&&depth(p)===depth(c)+1;}
+function snapCol(c){var d=Object.keys(cache).filter(function(p){return inCol(p,c);}).sort().map(snapDoc);return {docs:d,size:d.length,empty:!d.length};}
+function notify(p){subs.slice().forEach(function(s){try{if(s.doc&&s.key===p)s.cb(snapDoc(p));else if(!s.doc&&inCol(p,s.key))s.cb(snapCol(s.key));}catch(e){console.error(e);}});}
+function listen(doc,key,cb){var s={doc:doc,key:key,cb:cb};subs.push(s);setTimeout(function(){cb(doc?snapDoc(key):snapCol(key));},0);return function(){subs=subs.filter(function(x){return x!==s;});};}
+function err(e){var x=new Error((e&&e.message)||"save failed");x.code=(e&&e.code==="42501")?"invalid_argument":"unknown";return x;}
+var DB={
+  doc:function(p){return {
+    get:function(){return Promise.resolve(snapDoc(p));},
+    set:function(d){var v=clone(d);return sb.from(T).upsert({path:p,data:v,updated_at:new Date().toISOString(),updated_by:me}).then(function(r){if(r.error)throw err(r.error);cache[p]=v;notify(p);});},
+    delete:function(){return sb.from(T).delete().eq("path",p).then(function(r){if(r.error)throw err(r.error);delete cache[p];notify(p);});},
+    onSnapshot:function(cb){return listen(true,p,cb);}
+  };},
+  collection:function(c){return {
+    get:function(){return Promise.resolve(snapCol(c));},
+    onSnapshot:function(cb){return listen(false,c,cb);}
+  };}
+};
+var DL={save:function(o){var b=new Blob([o.data],{type:/\.xlsx$/.test(o.filename)?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/octet-stream"});
+  var u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},3000);return Promise.resolve();}};
+window.claude={use:function(n){return n==="db"?ready:n==="downloads"?Promise.resolve(DL):Promise.resolve(null);}};
+
+function start(session){
+  me=(session&&session.user&&session.user.email)||"";
+  document.getElementById("bkGate").hidden=true; document.getElementById("bkOut").hidden=false;
+  sb.rpc("is_viewer").then(function(v){
+    if(v&&v.data===true){document.getElementById("main").innerHTML='<div class="msg warn">このアカウントでは保有物件管理は見られません。</div>';return;}
+    return sb.from(T).select("path,data").then(function(r){
+      if(r.error){document.getElementById("state").textContent="読み込みに失敗しました";return;}
+      (r.data||[]).forEach(function(x){cache[x.path]=x.data;});
+      sb.channel("bukken").on("postgres_changes",{event:"*",schema:"public",table:T},function(ev){
+        var row=ev.new&&ev.new.path?ev.new:null,p=row?row.path:(ev.old&&ev.old.path);
+        if(!p)return;
+        if(ev.eventType==="DELETE"){if(!(p in cache))return;delete cache[p];}
+        else{if(JSON.stringify(cache[p])===JSON.stringify(row.data))return;cache[p]=row.data;}
+        notify(p);
+      }).subscribe();
+      readyRes(DB);
+    });
+  });
+}
+document.getElementById("bkForm").addEventListener("submit",function(e){
+  e.preventDefault();var b=document.getElementById("bkBtn"),er=document.getElementById("bkErr");
+  b.disabled=true;b.textContent="確認しています…";er.hidden=true;
+  sb.auth.signInWithPassword({email:document.getElementById("bkEmail").value.trim(),password:document.getElementById("bkPass").value}).then(function(r){
+    b.disabled=false;b.textContent="ログイン";
+    if(r.error){er.hidden=false;er.textContent="メールアドレスかパスワードが違います。";return;}
+    start(r.data.session);
+  });
+});
+document.getElementById("bkOut").onclick=function(){if(confirm("ログアウトしますか？"))sb.auth.signOut().then(function(){location.reload();});};
+sb.auth.getSession().then(function(r){if(r.data&&r.data.session)start(r.data.session);});
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=v=>typeof v==='number'&&isFinite(v)?v:0;
+const yen=v=>(v===null||v===undefined||v==='')?'－':Math.round(N(v)).toLocaleString('ja-JP');
+const pct=v=>v===null||!isFinite(v)?'－':(v*100).toFixed(1)+'%';
+const pn=v=>{v=String(v??'').replace(/[,，円\s¥￥]/g,'');if(v==='')return null;const n=Number(v);return isFinite(n)?n:null};
+const jf=new Intl.DateTimeFormat('ja-JP-u-ca-japanese',{era:'long',year:'numeric',month:'long',day:'numeric'});
+const wa=s=>{if(!s)return'－';const [y,m,d]=s.split('-').map(Number);if(!y)return esc(s);return jf.format(new Date(y,m-1,d||1))};
+const td=new Date();$('#today').textContent=jf.format(td)+'現在';
+const durl=u=>typeof u==='string'&&/^https:\/\/(drive|docs)\.google\.com\//.test(u)?u:null;
+const dlink=(u,t='フォルダを開く')=>durl(u)?`<a class="btn sm dlink" href="${esc(durl(u))}" target="_blank" rel="noopener">${t}</a>`:'';
+const DRV_ACCT='yano@hmworldpaint-king.com';
+const DRV_H={"1": "13FxZW9H2mlrBFdzB3vpLVb3t85pkJaZq", "2": "1eOtHmzi49kbgakVdW744pKYZmpgMvHzG", "3": "1XDgGgtitQql_dfn5meEDIA5fEOmyO5Cy", "4": "10IqpcHy4V9ghMEcdgwnIrrfzgu3kgVqS", "5": "1yFFABmAKpxqQ8MIrUrlFlM2klfcL3AwU", "6": "1RZYA7f4u_CPxvgz1ptdmow31Y9TKL_rn", "7": "15f1uOZH0Cflg9aR8OXY2CilvSMtMTW7Y", "8": "19GMCKSEerlVOT7KMqKLppniZolsCSTDN", "9": "18ayylcudT-yCj53u689aqr2mcaT3GAuo", "10": "1QckgAnhR-nfzchzfAxX2erini5BFZ-6f", "11": "1RAzZHVkS7UaGPXFY0PgvWQ1uTmjdG19A", "12": "12PR2gxg9eWK7_LsE0YqxwrmI5Crc9Eie", "13": "1kP9MrxCCzEabkFgw1Ny4IbFr99mzhPNp", "14": "1UeFciXfBgXzXmd4C2mLyBBD94iUCHWh8", "15": "1IbloNKe06fcNnwL8OFsmrOdWiyOmK8TI", "16": "1LJW85OLWNt546cYKLjPKE5HJSGwV2rQT", "17": "1-C7MHvYIPGna_U73nbIFBMg5edusdnKA", "18": "1CSD0ZTaGtfXOLFHCKuQs_38_LyKbmDgR", "19": "1cxf0LeeH1moZfxI7uW_1F5keLk6TEka-", "21": "17854dOXPDz4mwFXqv6tSb9H9zugaYQvR", "22": "1NJSojjOFRNMcBKd_CPb4SM0WWuZ8A5Vg", "23": "1RUrWGss4vQhrrOHqVK4P4cay6j8r0ei3", "24": "1frrmUWw9PCMK4vz7_gF8naj24O1DESfm", "25": "14o02AYn6DSbJ4vqKFlVIvFBecjM2Z2Ug", "26": "1VZEYA9eEJVfMQOrhwJiZaJnANsqBwnVJ", "27": "1Y00psmUOZ-STiOCsOX5gd3U_caIz2kQC", "28": "1MhfRTxfZByITRXB0BZdgkQBytbT27l3y", "29": "1Zhm3QiXuYnDRxiVOuChriDzc1L2qZn0k", "30": "18bEZDNnnE1j8wZc6uJWK8tqO7s-NIB9v", "31": "1T_xXl61BdBRz5svF1mHNfkF_k50tXcBh", "32": "1OK2ACScskAmw7YZcYnFuZnMwI0szpTXg", "33": "15KEYB1fm8TA9Kw0Wixs3kKFdk6jWHI6E", "34": "1bXaKMPpzRx1EnwvKYOdKCUyuVldJm5LZ", "35": "1Zqq42cJxgLMqB-HACKaSpSdqH7s_Qy-h", "20": "1Llhcg4BbszJ1fpFyehZ0cmMKLuwi_VMY", "36": "1nFlPWryBD1SpllJ9js_Jvv7rMOfB-flu", "37": "13Q5wRpSQ6SEtsDX9CapSpUkMQzfHdtOT", "38": "1dK96SP_-aWm-w7HrEPkFr9PdCvBgiFi9", "39": "1gacVXG7mR--R2f9qx2Jt2ps7X_aNVmbJ", "40": "1y508Syarq6EbRoLaDj185Mmonyjjtn7U", "41": "1PPMpKtpAQPEbLHa9wkLTrWK9ra9n7vC2", "42": "1nQUz5ECU_QFEkU1qxU2VKGXJI6z-bHsh", "43": "1XFGABOTmVCysu-sLIoVZ4wNHEKneP5q6", "44": "1YbK_KjYBzZvmukfqa5OEWkJrveyK1neJ", "45": "13BH2xpDHeJx7X9WCWR7PErdBI9eBkoi1", "46": "1OyKYoRpjjM1GfjSMOAhcfSDg4RmLZ1UP", "47": "1AS3m_x_o3cMk2fz-U7f93I66Afg2bsKI", "48": "1AJ1tTv4M57kwYiryzhPMYiNrebv_dLzl", "49": "1cj4NEzx-Kz_eSQncTn-MtVmcFafOgND1", "50": "1GW9bKoC22484TZMwgVAqzXRKUBgmdZlT", "51": "13CAMP13EopgBo9D2wPDAIye2BJVQv3PX", "52": "1RJslSoM97zrYoHS3n__xUB4fbQ8sOpiB", "53": "1xp0rMRxcSnhX3J_Kgb5d4tmOPX-5iQJq", "54": "1RxyH1G3rCzdHfGernHIjInE2Ud17Bfc5", "55": "1QykfhrayA1vQZfyQLeWcbuy29Il_ZUEk", "56": "1wH3hKObYw9lx4Zscv_SC-zi_HFVyT09N", "57": "1Xtfbase4I6H-p7Ac4qMm_6zJLi6mJn3P", "58": "13A0myzmke_mUDi7vYcA8eWJ66cNcYs8U"};
+const DRV_B={"grandline": "1JBy5j7fqG47O2VZ85nJWw2A8FinMnH00", "royal": "1kZteg-kG2olfp6mJNolTmEIaMm1Dzp_9", "kopo": "1DdKU1J24v0vuUFRPNUSDPtb7PushX1qi"};
+const dsearch=n=>'https://drive.google.com/drive/search?authuser='+encodeURIComponent(DRV_ACCT)+'&q='+encodeURIComponent('"'+n+'"');
+const dfold=id=>'https://drive.google.com/drive/folders/'+id+'?authuser='+encodeURIComponent(DRV_ACCT);
+const hUrl=h=>durl(h.driveUrl)||(DRV_H[h.no]?dfold(DRV_H[h.no]):null);
+const bUrl=b=>durl(b.driveUrl)||(DRV_B[b.id]?dfold(DRV_B[b.id]):null);
+$('#drvRoot').href=dfold('17KpSaeKQTCeM2c2hiZSTHuv_Pbxf-pjS');
+const ST=['入居中','募集中','リフォーム中','保留','土地売却','購入予定'];
+const OWN=h=>h.status!=='購入予定';
+const GEO={"h01":[33.85563,130.71584],"h02":[33.86013,130.71329],"h03":[33.95232,130.97263],"h04":[33.64209,130.80655],"h05":[33.84452,130.65657],"h06":[33.8313,130.70987],"h07":[33.94823,130.97846],"h08":[32.94542,131.95619],"h09":[33.61102,130.72994],"h10":[33.54883,130.77458],"h11":[33.86562,130.73262],"h12":[33.90451,130.75412],"h13":[33.34882,130.60542],"h14":[33.71172,130.97618],"h15":[33.86054,130.814],"h16":[33.83934,130.73288],"h17":[33.95707,130.99379],"h18":[33.19733,130.3616],"h19":[33.86562,130.73262],"h20":[33.86562,130.73262],"h21":[33.63373,130.71426],"h22":[33.91208,130.95642],"h23":[33.84508,130.74303],"h24":[33.84494,130.74329],"h25":[33.86592,130.81015],"h26":[33.84887,130.91219],"h27":[33.87288,130.82472],"h28":[33.67781,130.8385],"h29":[33.72501,130.748],"h30":[33.93543,130.95052],"h31":[33.24401,130.23889],"h32":[33.89954,130.80136],"h33":[33.87621,130.8243],"h34":[33.86091,130.83846],"h35":[33.89806,130.95819],"h36":[33.23651,130.37463],"h37":[33.20112,130.41487],"h38":[33.61196,131.12384],"h39":[33.13188,131.80458],"h40":[33.7094,130.85118],"h41":[33.72604,130.6673],"h42":[33.60811,130.72783],"h43":[33.89877,130.78355],"h44":[33.95535,130.99321],"h45":[33.62965,130.69121],"h46":[33.66326,130.69507],"h47":[33.79525,130.56779],"h48":[33.7377,130.69768],"h49":[33.65508,131.05957],"h50":[33.86006,130.79883],"h51":[33.3097,130.55711],"h52":[33.91132,130.79633],"h53":[33.86307,130.83028],"h54":[33.89156,130.86269],"h55":[33.52368,130.4007],"h56":[33.53088,130.16908],"grandline":[33.88923,130.8604],"royal":[33.86725,130.78394],"kopo":[33.7367,130.97406]};
+const gpos=x=>(x.lat&&x.lng)?[+x.lat,+x.lng]:GEO[x.id]||null;
+const gm=x=>{const g=gpos(x);return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g?g[0]+','+g[1]:(x.addr||x.name||''))};
+const BLET={grandline:'A',royal:'B',kopo:'C'};
+const bn=b=>{if(!b)return '';let L=BLET[b.id];if(!L){const s=[...BL].sort((a,c)=>(a.order||99)-(c.order||99));const i=s.findIndex(x=>x.id===b.id);L=i>=0?String.fromCharCode(65+i):''}return (L?L+' ':'')+(b.name||'')};
+const PH={"kopo": "1Uo7o0voyAFvpKnh4vdciWHZBQDthGa0c", "h23": "1TxqsylNzYcFOcyIri8zBi5sJAQYyWe7k", "h45": "1dGNhXNQvMoDEkXpvPU_QbpgMAcTIBwRH", "h19": "1hvhU7HRCCS5J97fBEXDtrwYUNB03XHbW", "h16": "1igUStiq4FUR8K_9uhcbWUGDuDmXvt2jm", "h04": "1uGY_wD4ifA3VSY36NnDSG7WPVECPJ0q_", "h40": "1s1M59mlittL6doU6jmKsUgC8I1ZcIoCn", "h07": "1kYU_-YQTKN1Z8P4H7NJShXKufy8nLwS5", "h43": "1SR-U64dDSOANI8SccERWSVAMjxAkbqw_", "h06": "10EwFjOu4Vqp1RxCLw9BL21CyJvsmBXJ4", "grandline": "1jqnPtWbDtlaBwd11U-dtqae-XjWp2POX", "h20": "1C50YtZMFWBpVIIdyEHL8-cKNxWOvPEvF", "h28": "1Jw0ltzRYkitKDsSwIxMPLzVY8SwlVbvs", "h24": "1QSLQBLZOg06qWnrb5mZh_dCG3Nfwd1II", "h26": "1h9hUBxDy1fdIXeHN95Fvj--S-hZqN2lp", "h31": "1EEQ1GzUumwK_yD8DCQIxiaWrDb5OoQmH", "h21": "12-6yrYmaKma5nhJ-3NIULKYOh6yt3Jhq", "h30": "1HISgEvfdNf8OowCnCWGMxIo9Gavtk79c", "royal": "1Qzgq5LKKrNXS9SKvz1KgpeU_GWcCK_VM", "h08": "1u8JEwhQ0AvYluwe2JPOzrwGodsFGqHoR", "h12": "1VovR_Z8sfaP3TmxmnmDhDRfyer0IL8Ev", "h47": "1HYzJh8ml1ExvHKHrB12gPzeL5M2eF9D-", "h48": "1gyDeA5lg7wzE_The3hyV_7o8hC_FInyk", "h17": "12mwyyS02swHKO8hbIprz39-UZLyLyYO8", "h37": "13RRPN6l5JlnwIb43SMZAua2Du5Y3u8Ac", "h02": "1ieWVdk4u-3gohS-pU44oDboMskscu2aK", "h44": "15R6Vo7OkH4SekdVJIw1GnZ383invLTv0", "h41": "1xrfFQ7jhjqVoaRFXEcz8s8PSF4zA8q0o", "h33": "1y4Hr9o4NsJHmbwCtkPqrYI3PoNS6kL1X", "h35": "1QjurM6auRwVFQxQcI6q-p7Z4E0-JG6Jp", "h29": "1sr4JTWhXsdTv8RgZsbevkSn-6Q5ox3js", "h18": "1zoh8iTRal5mDCqxuLmgI-1qYFHi2jRYa", "h39": "18N4Y5IcHTe7fwWe_kSIf4l2yfP7B8aow", "h27": "1DnEMl5it8d7ZCDuM6FSqM9nF01svkwLP", "h36": "1WS6PAZ9X2LSnKPVusmVgZvvtGaorljJZ", "h46": "1Xznum0wUSIV4gSyDPEaVs2LoFJghIdRb", "h15": "1cSiiHKZVYche1-69d3BkO2uxR4p3VpwO", "h38": "1S_U1GzaOA4UoU4Ky_BvHsH4k0x1lPKGk", "h42": "13QYswj6owozWL1y4XUg5GiUREtBtXG_m", "h34": "14xlaMOCz4vBsjKfTA1ppLgCX61PSyXFE", "h05": "1iNofjESy--9XiRa4xK8pLF6NLhNP3v08", "h11": "1Iz7jB_lEM95HizZ3pIKmveRn6X5VAQUt", "h01": "1iQ_6sEP-HZMwr6mMu9_EvJOnVzjRyhMH", "h13": "1gMBgSqOx8bDfbp3rdBe4sXtH8oNhmyRs", "h10": "1Q_IsBe9ccTOOcl32wAaMQqYZOFC2fD5M", "h14": "1DJlRpc3zslvJ-Ec8hjFiFQHlcOeuix70", "h22": "1racywFpmObtqrcwToLD4Mi8DYc6E6qIQ", "h53": "1jL42UsOnqi2BGNc8qo-z_f-WW4d7GNED", "h09": "1eZWcc5WgWeynyEDTdZamEThEOrDQGWCp", "h25": "1OLbvKaDnxLUQQSDxzbqbpoW964RsUNS4", "h03": "1bhNXimuRNTzm7PdZMl4W1rRkLZuc0Hbn", "h32": "10beIb5tfYHdQTGRxnDBnxHyoQ7eXHHWQ", "h49": "1wKpUkYxCjzufz19RBmiHv79SZ-gyCHqT", "h50": "1HmZw3tv4Ut10fefpr0jR1Fp0zzYBqSp7", "h51": "1fU1syeFkBFF5LIFe4YbOgpUdMJHnLuv6", "h52": "1smA7JH6nrkXcHRL_FD0Zqs8aLT7qd9ly", "h54": "19WnKBGPEGjftAlzjjo44mS3yKGhGYwZ4", "h57": "1qSAOv3eptJLSCvNrYk0nmvqilMr4_7bS", "h58": "1GgOqLnkJbFl_DF8SBka-H82nCjSf5UsF", "h60": "1VUXnkRJoaEM6p4Y8mq3YCJy292h3ezo5", "h61": "1sBltHQ3x98OrJjMlDF9XjeZUQF6zm41H"};
+const phl=x=>PH[x.id]?`<a class="btn sm dlink" href="${esc(dfold(PH[x.id]))}" target="_blank" rel="noopener">写真</a>`:'';
+const MYMAP='https://www.google.com/maps/d/u/0/viewer?mid=1yrUKLIJDxIDPJhXRk-Rm8KZrQ9MLloc&authuser=yano%40hmworldpaint-king.com';
+const adl=x=>(x.suumo?`<a class="btn sm dlink" href="${esc(x.suumo)}" target="_blank" rel="noopener">SUUMO</a>`:'')+(x.jimoty?`<a class="btn sm dlink" href="${esc(x.jimoty)}" target="_blank" rel="noopener">ジモティー</a>`:'');
+const mg=x=>x.mgmt?`<div class="lbl">管理：${esc(x.mgmt)}</div>`:'';
+const glink=(x,t='Googleマップ')=>`<a class="btn sm dlink" href="${esc(gm(x))}" target="_blank" rel="noopener">${t}</a>`;
+const city=a=>{a=(a||'').replace(/^(福岡県|大分県|佐賀県)/,'');if(/^[^市郡]{2,3}区/.test(a))a='北九州市'+a;const m=a.match(/^(北九州市[^区]+区|福岡市[^区]+区|[^市郡]+?郡[^町村]+?[町村]|[^市]+?市)/);return m?m[1]:'その他'};
+const yl=(h,c)=>c.total>0&&c.fy>0?c.fy/c.total:null;
+let sortK='no',fcity='',freb='',fkind='',mapZ='all',pinSel=null;
+const estTax=h=>{const L=N(h.land),B=N(h.bldg);if(!L&&!B)return null;const lb=L*0.5,lt=lb>=100000?lb*0.03:0;const res=/戸建|アパート|マンション|住宅/.test(h.kind||'戸建');const bt=B>=230000?B*(res?0.03:0.04):0;return Math.floor((lt+bt)/100)*100};
+const addM=(d,m)=>{const [y,mo]=d.split('-').map(Number);const t=new Date(y,mo-1+m,1);return t};
+const ym=t=>{const r=new Intl.DateTimeFormat('ja-JP-u-ca-japanese',{era:'long',year:'numeric',month:'long'}).format(t);return r};
+const taxWin=h=>h.date?ym(addM(h.date,3))+'〜'+ym(addM(h.date,6)).replace(/^令和\d+年/,'')+'ごろ':'取得日が決まると表示';
+
+let H=[],BL=[],db=null,canWrite=true,view='summary',q='',fst='',loaded={h:false,b:false};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)};
+
+/* 計算 */
+const hc=h=>{const total=N(h.price)+N(h.fees),ev=N(h.land)+N(h.bldg),ref=(h.reform||[]).reduce((a,r)=>a+N(r.amount),0);
+ const m=h.status==='入居中'?N(h.rent):0,full=N(h.rent)+(h.status!=='入居中'?N(h.ask):0);
+ return{total,ev,ref,m,y:m*12,fy:full*12}};
+const bc=b=>{const R=b.rooms||[],O=b.other||[];const occ=R.filter(r=>r.status==='入居中');
+ const occR=occ.reduce((a,r)=>a+N(r.rent)+N(r.cam),0),vac=R.filter(r=>r.status!=='入居中').reduce((a,r)=>a+N(r.ask),0);
+ const oN=O.filter(o=>o.status==='稼働中').reduce((a,o)=>a+N(o.amt),0),oF=O.reduce((a,o)=>a+N(o.full),0);
+ const m=occR+oN,y=m*12,fy=(occR+vac+oF)*12,py=N(b.pay)*12,ref=(b.reform||[]).reduce((a,r)=>a+N(r.amount),0);
+ const u=N(b.units)||R.length;
+ return{occ:occ.length,u,rate:u?occ.length/u:null,occR,oN,m,y,fy,yl:b.price?y/b.price:null,fyl:b.price?fy/b.price:null,py,dsr:y&&b.pay?py/y:null,ref}};
+const tot=()=>{const HO=H.filter(OWN),hs=HO.map(hc),bs=BL.map(bc);
+ const s=(a,k)=>a.reduce((x,o)=>x+N(o[k]),0);
+ return{HO,hs,bs,cnt:HO.length+BL.length,acq:s(hs,'total')+BL.reduce((a,b)=>a+N(b.price),0),ev:s(hs,'ev'),
+  m:s(hs,'m')+s(bs,'m'),y:s(hs,'y')+s(bs,'y'),fy:s(hs,'fy')+s(bs,'fy'),bal:BL.reduce((a,b)=>a+N(b.bal),0),py:s(bs,'py'),ref:s(hs,'ref')+s(bs,'ref')}};
+
+/* 保存（文書ごとに1件ずつ順番に） */
+const qs={};
+const save=(path,data)=>{if(!db||!canWrite){toast('このビューでは保存できません');return}
+ $('#state').textContent='保存中…';
+ qs[path]=(qs[path]||Promise.resolve()).then(()=>db.doc(path).set(JSON.parse(JSON.stringify(data)))).then(()=>{$('#state').textContent='保存済み'}).catch(e=>{
+  $('#state').textContent='保存できませんでした';if(e&&e.code==='invalid_argument'){canWrite=false;toast('編集の権限がありません（閲覧のみ）')}else toast('保存に失敗しました。もう一度お試しください')})};
+const saveH=()=>save('app/houses',{items:H});
+const deb={};const saveB=b=>{clearTimeout(deb[b.id]);deb[b.id]=setTimeout(()=>save('bldgs/'+b.id,b),500)};
+
+
+/* 経営分析（入居率・返済比率・月次CF） */
+let occOK=false,OCC={},CF={},CFP={},cfY=2026,kpiEx=false,occRec=false,cfUnsub=null;
+const KO=x=>x.owner||(/個人名義/.test(x.name||'')?'個人':'法人');
+const rentH=h=>OWN(h)&&/戸建|アパート/.test(h.kind||'')&&['入居中','募集中','リフォーム中'].includes(h.status)&&N(h.units||1)>0&&!(h.kind==='アパート'&&!h.units);
+const occNow=()=>{const o={};BL.forEach(b=>{const c=bc(b);o[b.id]={u:c.u,o:c.occ}});H.filter(rentH).forEach(h=>{const u=N(h.units)||1;o[h.id]={u,o:h.status==='入居中'?u:0}});return o};
+const ymKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+const recOcc=()=>{if(!occOK||occRec||!db||!canWrite||!loaded.h||!loaded.b)return;occRec=true;const k=ymKey(td),cur=occNow();
+ if(JSON.stringify((OCC[k]||{}).by)!==JSON.stringify(cur)){OCC[k]={by:cur,at:td.toISOString().slice(0,10)};save('kpi/occ',{months:OCC})}};
+const CFI=['家賃','共益費','駐車場収入','水道料収入','違約金収入','通信料収入','退去清掃料収入','敷金受入','礼金','更新料収入','その他収入'];
+const CFE=['管理費','電気代','水道代','清掃費','修繕費','元本返済','支払利息','固定資産税','火災保険','保険料','リフォーム費','広告料','通信費','振込手数料','設備点検費','不動産取得税','駐車場賃借料','保証料','残置物撤去費','更新料支出','その他支出','敷金返還','仲介手数料'];
+const MS=[1,2,3,4,5,6,7,8,9,10,11,12];
+const cfin=(v,a)=>`<input class="cell n" inputmode="numeric" ${a} value="${v==null?'':esc(Math.round(v).toLocaleString('ja-JP'))}">`;
+const ny=v=>v<0?`<span style="color:var(--bad,#c0392b)">(${yen(-v)})</span>`:yen(v);
+function vKpi(){
+ const props=[...BL.map(b=>({id:b.id,k:'b',x:b,n:bn(b),c:city(b.addr),d:b.date,re:false})),...H.filter(rentH).map(h=>({id:h.id,k:'h',x:h,n:`No.${h.no} ${h.name}`,c:city(h.addr),d:h.date,re:h.status!=='入居中'}))];
+ const now=ymKey(td),mk=Object.keys({...OCC,[now]:1}).sort().slice(-6);
+ const cur=occNow();const get=(k,id)=>k===now?cur[id]:((OCC[k]||{}).by||{})[id];
+ const P=props.filter(p=>!kpiEx||!p.re);
+ const row=p=>{const u=(cur[p.id]||{}).u||0;return `<tr><td>${esc(KO(p.x))}</td><td class="nw">${esc(p.n)}</td><td class="nw">${esc(p.c)}</td><td class="nw">${p.d?wa(p.d).replace(/\d+日$/,''):'－'}</td><td class="num">${u}</td>${mk.map(k=>{const g=get(k,p.id);return g?`<td class="num">${g.o}</td><td class="num">${pct(g.u?g.o/g.u:null)}</td>`:'<td class="num">－</td><td></td>'}).join('')}</tr>`};
+ const sumr=(lab,f)=>{const L=P.filter(f);const u=L.reduce((a,p)=>a+((cur[p.id]||{}).u||0),0);return `<tr class="tot"><td colspan="4"><b>${lab}</b></td><td class="num"><b>${u}</b></td>${mk.map(k=>{let o=0,uu=0;L.forEach(p=>{const g=get(k,p.id);if(g){o+=g.o;uu+=g.u}});return `<td class="num"><b>${uu?o:'－'}</b></td><td class="num"><b>${pct(uu?o/uu:null)}</b></td>`}).join('')}</tr>`};
+ const mlab=k=>{const [y,m]=k.split('-').map(Number);return `${m}月${k===now?'（現在）':''}`};
+ // 返済比率
+ const RB=BL.map(b=>{const R=(b.rooms||[]).filter(r=>r.status==='入居中'),O=(b.other||[]).filter(o=>o.status==='稼働中');
+  const rent=R.reduce((a,r)=>a+N(r.rent),0),cam=R.reduce((a,r)=>a+N(r.cam),0),park=O.filter(o=>/駐車/.test(o.name||'')).reduce((a,o)=>a+N(o.amt),0),oth=O.filter(o=>!/駐車/.test(o.name||'')).reduce((a,o)=>a+N(o.amt),0);
+  const pay=N(b.pay),it=b.bal&&b.rate?Math.round(N(b.bal)*N(b.rate)/100/12):0;return{n:bn(b),o:KO(b),rent,park,cam,oth,inc:rent+park+cam+oth,pr:pay?pay-it:0,it:pay?it:0,pay}});
+ H.filter(h=>OWN(h)&&h.status==='入居中'&&N(h.rent)>0&&/戸建|アパート/.test(h.kind||'')).forEach(h=>{const pay=N(h.loanPay);RB.push({n:`No.${h.no} ${h.name}`,o:KO(h),rent:N(h.rent),park:0,cam:0,oth:0,inc:N(h.rent),pr:pay,it:0,pay})});
+ const rbs=f=>{const L=RB.filter(f),s=k=>L.reduce((a,r)=>a+r[k],0);return{rent:s('rent'),park:s('park'),cam:s('cam'),oth:s('oth'),inc:s('inc'),pr:s('pr'),it:s('it'),pay:s('pay')}};
+ const rbr=(r,lab)=>`<tr${lab?' class="tot"':''}><td class="nw">${lab?`<b>${lab}</b>`:esc(r.n)}</td><td>${lab?'':esc(r.o)}</td><td class="num">${yen(r.rent)}</td><td class="num">${yen(r.park)}</td><td class="num">${yen(r.cam)}</td><td class="num">${yen(r.oth)}</td><td class="num"><b>${yen(r.inc)}</b></td><td class="num">${yen(r.pr)}</td><td class="num">${yen(r.it)}</td><td class="num">${yen(r.pay)}</td><td class="num ${r.inc&&r.pay/r.inc>.6?'warn':''}">${pct(r.inc?r.pay/r.inc:null)}</td><td class="num">${ny(r.inc-r.pay)}</td></tr>`;
+
+ // 保有物件の実績
+ const man=v=>v==null?'－':(Math.round(N(v)/1000)/10).toLocaleString('ja-JP',{maximumFractionDigits:1});
+ const age=t=>{const m=String(t||'').match(/(昭和|平成|令和)(\d+|元)年/);if(!m)return null;const y=({昭和:1925,平成:1988,令和:2018})[m[1]]+(m[2]==='元'?1:+m[2]);return td.getFullYear()-y};
+ const JR=[...BL.map(b=>{const c=bc(b);return{n:bn(b),o:KO(b),d:b.date,c:city(b.addr),st:(b.struct||'').replace(/造.*$/,'造'),ag:age(b.built),u:c.u,bk:b.bank||'',rt:b.rate||null,tm:+((String(b.term||'').match(/(\d+)年/)||[])[1])||null,pr:N(b.price),ln:N(b.loan),full:c.fy/12,pay:N(b.pay)}}),
+  ...H.filter(rentH).map(h=>{const c=hc(h);return{n:`No.${h.no} ${h.name}`,o:KO(h),d:h.date,c:city(h.addr),st:h.struct||'',ag:age(h.built),u:N(h.units)||1,bk:h.bank||'',rt:h.rate||null,tm:h.term||null,pr:c.total,ln:N(h.loan),full:N(h.rent)||N(h.ask),pay:N(h.loanPay)}})];
+ const jrow=r=>`<tr><td>${esc(r.o)}</td><td class="nw">${esc(r.n)}</td><td class="nw">${r.d?wa(r.d).replace(/\d+日$/,''):'－'}</td><td class="nw">${esc(r.c)}</td><td>${esc(r.st||'－')}</td><td class="num">${r.ag??'－'}</td><td class="num">${r.u}</td><td class="nw">${esc(r.bk||'なし')}</td><td class="num">${r.rt?r.rt+'%':'－'}</td><td class="num">${r.tm??'－'}</td><td class="num">${man(r.pr)}</td><td class="num">${man(r.ln)}</td><td class="num">${r.pr?pct(r.ln/r.pr):'－'}</td><td class="num">${man(r.full)}</td><td class="num">${man(r.pay)}</td><td class="num">${man(r.full-r.pay)}</td><td class="num">${pct(r.pr>1000?r.full*12/r.pr:null)}</td><td class="num">${pct(r.full?r.pay/r.full:null)}</td></tr>`;
+ const jtot=(lab,f)=>{const L=JR.filter(f),s=k=>L.reduce((a,r)=>a+N(r[k]),0),A=L.filter(r=>r.ag!=null),LN=L.filter(r=>r.ln&&r.rt);const ln=LN.reduce((a,r)=>a+r.ln,0);
+  return `<tr class="tot"><td colspan="5"><b>${lab}</b>（${L.length}件）</td><td class="num"><b>${A.length?(A.reduce((a,r)=>a+r.ag,0)/A.length).toFixed(1):'－'}</b></td><td class="num"><b>${s('u')}</b></td><td></td><td class="num"><b>${ln?(LN.reduce((a,r)=>a+r.rt*r.ln,0)/ln).toFixed(2)+'%':'－'}</b></td><td class="num"><b>${ln?(LN.reduce((a,r)=>a+N(r.tm)*r.ln,0)/ln).toFixed(1):'－'}</b></td><td class="num"><b>${man(s('pr'))}</b></td><td class="num"><b>${man(s('ln'))}</b></td><td class="num"><b>${s('pr')?pct(s('ln')/s('pr')):'－'}</b></td><td class="num"><b>${man(s('full'))}</b></td><td class="num"><b>${man(s('pay'))}</b></td><td class="num"><b>${man(s('full')-s('pay'))}</b></td><td class="num"><b>${pct(s('pr')?s('full')*12/s('pr'):null)}</b></td><td class="num"><b>${pct(s('full')?s('pay')/s('full'):null)}</b></td></tr>`};
+ const jitsu=`<h2>保有物件の実績</h2><p class="lbl">金額は万円（家賃・返済・差額は月額）。物件価格は戸建は諸費用込みの取得額。満室家賃は空室を募集賃料で計算。利回り＝満室家賃×12÷物件価格（10万円未満の物件は表示なし）。金利・期間は融資額での加重平均。</p>
+ <div class="scroll"><table><thead><tr><th>区分</th><th>物件</th><th>購入年月</th><th>所在地</th><th>構造</th><th class="num">築年数</th><th class="num">戸数</th><th>融資先</th><th class="num">金利</th><th class="num">期間(年)</th><th class="num">物件価格</th><th class="num">融資金額</th><th class="num">融資割合</th><th class="num">満室家賃</th><th class="num">毎月返済</th><th class="num">家賃−返済</th><th class="num">利回り</th><th class="num">返済比率</th></tr></thead><tbody>
+ ${JR.map(jrow).join('')}</tbody><tfoot>${jtot('個人',r=>r.o==='個人')}${jtot('法人',r=>r.o==='法人')}${jtot('合計',()=>true)}</tfoot></table></div>`;
+ // CF
+ const cv=(CF.v||{});const cs=(it,m)=>{const v=(cv[it]||{})[m];return typeof v==='number'?v:null};
+ const colS=(L,m)=>L.reduce((a,it)=>a+N(cs(it,m)),0),rowS=it=>MS.reduce((a,m)=>a+N(cs(it,m)),0);
+ const cfRow=it=>`<tr><td class="nw">${esc(it)}</td>${MS.map(m=>`<td>${cfin(cs(it,m),`data-cf="${esc(it)}" data-m="${m}"`)}</td>`).join('')}<td class="num">${yen(rowS(it))}</td></tr>`;
+ const cfTot=(lab,f)=>`<tr class="tot"><td><b>${lab}</b></td>${MS.map(m=>`<td class="num"><b>${ny(f(m))}</b></td>`).join('')}<td class="num"><b>${ny(MS.reduce((a,m)=>a+f(m),0))}</b></td></tr>`;
+ const pv=(CFP.v||{});const ps=(id,m)=>{const v=(pv[id]||{})[m];return typeof v==='number'?v:null};
+ const AP=[...BL.map(b=>({id:b.id,n:bn(b),o:KO(b)})),...H.filter(OWN).filter(h=>h.status!=='土地売却').map(h=>({id:h.id,n:`No.${h.no} ${h.name}`,o:KO(h)}))];
+ const pTot=(lab,f)=>`<tr class="tot"><td colspan="2"><b>${lab}</b></td>${MS.map(m=>{const v=AP.filter(f).reduce((a,p)=>a+N(ps(p.id,m)),0);return `<td class="num"><b>${ny(v)}</b></td>`}).join('')}<td class="num"><b>${ny(AP.filter(f).reduce((a,p)=>a+MS.reduce((x,m)=>x+N(ps(p.id,m)),0),0))}</b></td></tr>`;
+ return `${jitsu}<h2>入居率（月別）</h2><div class="tools"><button class="chip" id="kEx0" aria-pressed="${!kpiEx}">全体</button><button class="chip" id="kEx1" aria-pressed="${kpiEx}">再生物件除く（リフォーム中・募集中の戸建を除く）</button></div>
+ <p class="lbl">毎月、アプリを開いたときの入居状況を自動で記録します。令和8年8〜11月は入居日からの推定値です。</p>
+ <div class="scroll"><table><thead><tr><th>区分</th><th>物件</th><th>所在地</th><th>取得年月</th><th class="num">総戸数</th>${mk.map(k=>`<th class="num">${mlab(k)} 入居数</th><th class="num">${mlab(k)} 入居率</th>`).join('')}</tr></thead><tbody>
+ ${P.map(row).join('')}</tbody><tfoot>${sumr('個人合計',p=>KO(p.x)==='個人')}${sumr('法人合計',p=>KO(p.x)==='法人')}${sumr('総合計',()=>true)}</tfoot></table></div>
+ <h2>物件別返済比率（現況）</h2><p class="lbl">現在の入居分で計算。元本・利息は借入残高×金利÷12の概算です。戸建は融資なしとして計算しています。</p>
+ <div class="scroll"><table><thead><tr><th>物件</th><th>区分</th><th class="num">家賃</th><th class="num">駐車場</th><th class="num">共益費</th><th class="num">その他</th><th class="num">収入合計</th><th class="num">元本返済</th><th class="num">支払利息</th><th class="num">月返済額</th><th class="num">返済比率</th><th class="num">収入−返済</th></tr></thead><tbody>
+ ${RB.map(r=>rbr(r)).join('')}</tbody><tfoot>${rbr(rbs(r=>r.o==='個人'),'個人合計')}${rbr(rbs(r=>r.o==='法人'),'法人合計')}${rbr(rbs(()=>true),'総合計')}</tfoot></table></div>
+ <h2>物件全体の月次CF（全ての経費込み）</h2><div class="tools"><label class="lbl">年 <select id="cfY" class="cell" style="width:auto">${[2026,2027,2028].map(y=>`<option value="${y}"${y===cfY?' selected':''}>令和${y-2018}年</option>`).join('')}</select></label><span class="lbl">金額（円）を入力するとその場で保存されます。</span></div>
+ <div class="scroll"><table class="ct"><thead><tr><th>項目</th>${MS.map(m=>`<th class="num">${m}月</th>`).join('')}<th class="num">合計</th></tr></thead><tbody>
+ ${CFI.map(cfRow).join('')}${cfTot('収入合計',m=>colS(CFI,m))}${CFE.map(cfRow).join('')}${cfTot('支出合計',m=>colS(CFE,m))}${cfTot('CF合計',m=>colS(CFI,m)-colS(CFE,m))}</tbody></table></div>
+ <h2>物件ごとの月次CF（全ての経費込み）</h2><p class="lbl">物件ごとの「収入−支出（返済・税・修繕など全て込み）」を入力します。</p>
+ <div class="scroll"><table class="ct"><thead><tr><th>区分</th><th>物件</th>${MS.map(m=>`<th class="num">${m}月</th>`).join('')}<th class="num">合計</th></tr></thead><tbody>
+ ${AP.map(p=>`<tr><td>${esc(p.o)}</td><td class="nw">${esc(p.n)}</td>${MS.map(m=>`<td>${cfin(ps(p.id,m),`data-cp="${esc(p.id)}" data-m="${m}"`)}</td>`).join('')}<td class="num">${ny(MS.reduce((a,m)=>a+N(ps(p.id,m)),0))}</td></tr>`).join('')}</tbody>
+ <tfoot>${pTot('個人小計',p=>p.o==='個人')}${pTot('法人小計',p=>p.o==='法人')}${pTot('CF合計',()=>true)}</tfoot></table></div>`}
+function subCF(){if(!db)return;if(cfUnsub)try{cfUnsub.forEach(f=>f())}catch(e){};CF={};CFP={};
+ cfUnsub=[db.doc('kpi/cf-'+cfY).onSnapshot(s=>{CF=s.exists?s.data():{};if(view==='kpi'&&!document.activeElement.classList.contains('cell'))render()},()=>{}),
+  db.doc('kpi/cfp-'+cfY).onSnapshot(s=>{CFP=s.exists?s.data():{};if(view==='kpi'&&!document.activeElement.classList.contains('cell'))render()},()=>{})]}
+function bindKpi(){const m=$('#main');
+ const e0=$('#kEx0'),e1=$('#kEx1');if(e0)e0.onclick=()=>{kpiEx=false;render()};if(e1)e1.onclick=()=>{kpiEx=true;render()};
+ const ys=$('#cfY');if(ys)ys.onchange=()=>{cfY=+ys.value;subCF();render()};
+ m.querySelectorAll('input[data-cf]').forEach(i=>i.onchange=()=>{const v=pn(i.value);CF.v=CF.v||{};const r=CF.v[i.dataset.cf]=CF.v[i.dataset.cf]||{};if(v==null)delete r[i.dataset.m];else r[i.dataset.m]=v;save('kpi/cf-'+cfY,{v:CF.v});render()});
+ m.querySelectorAll('input[data-cp]').forEach(i=>i.onchange=()=>{const v=pn(i.value);CFP.v=CFP.v||{};const r=CFP.v[i.dataset.cp]=CFP.v[i.dataset.cp]||{};if(v==null)delete r[i.dataset.m];else r[i.dataset.m]=v;save('kpi/cfp-'+cfY,{v:CFP.v});render()});}
+
+/* 画面 */
+const go=v=>{view=v;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render()};
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>go(t.dataset.v)));
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v&&v!==view){view=v;render()}});
+function render(){
+ document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',(view===t.dataset.v||(view.startsWith('b-')&&t.dataset.v==='buildings'))?'page':'false'));
+ if(!loaded.h&&!loaded.b)return;
+ const m=$('#main');
+ if(view==='houses')m.innerHTML=vHouses();else if(view==='buildings')m.innerHTML=vBuildings();
+ else if(view.startsWith('b-'))m.innerHTML=vB(BL.find(b=>'b-'+b.id===view));else if(view==='road')m.innerHTML=vRoad();else if(view==='map')m.innerHTML=vMap();else if(view==='contract')m.innerHTML=vContract();else if(view==='pay')m.innerHTML=vPay();else if(view==='pl')m.innerHTML=vPL();else if(view==='sale')m.innerHTML=vSale();else if(view==='kpi')m.innerHTML=vKpi();else m.innerHTML=vSum();
+ bind();if(view==='kpi')bindKpi();}
+
+function vSum(){const t=tot(),max=Math.max(t.fy,t.y,1),dsr=t.y?t.py/t.y:null;const PL=H.filter(h=>!OWN(h)),pfy=PL.reduce((a,h)=>a+N(h.ask)*12,0);
+ const miss=[];H.filter(OWN).forEach(h=>{if(!h.land&&!h.bldg)miss.push(`No.${h.no} ${h.name}：固定資産税評価額`)});
+ BL.forEach(b=>{if(!b.bank)miss.push(`${bn(b)}：借入（返済予定表）`)});
+ const sc={};H.forEach(h=>sc[h.status]=(sc[h.status]||0)+1);
+ const LS=[...H.filter(h=>h.suumo||h.jimoty),...BL.filter(b=>b.suumo||b.jimoty)];
+ return `${vTodo()}${LS.length?`<h2>募集の掲載（SUUMO・ジモティー）</h2><div class="panel"><ul class="todo">${LS.map(x=>`<li class="hrow"><span>${x.no!=null?'No.'+esc(x.no)+' '+esc(x.name):esc(bn(x))} ${x.status?`<span class="pill p-${esc(x.status)}">${esc(x.status)}</span>`:''}${x.ask&&x.status!=='入居中'?` 募集 月${yen(x.ask)}円`:''}</span><span class="hact">${adl(x)}</span></li>`).join('')}</ul></div>`:''}<section class="hero"><div class="panel"><div class="lbl">月額収入（現況・全物件）</div><div class="big">${yen(t.m)}<small style="font-size:18px"> 円</small></div>
+ <div class="scale" aria-label="年間収入 現況と満室想定"><div class="full" style="width:${t.fy/max*100}%"></div><div class="fill" style="width:${t.y/max*100}%"></div>
+ <div class="ptr" style="left:calc(${t.y/max*100}% - 1px)"><span>現況 ${yen(t.y)}円/年</span></div></div>
+ <div class="ticks"><span>0</span><span>満室想定 ${yen(t.fy)}円/年</span></div></div>
+ <div class="panel kpis"><div class="kpi"><span class="lbl">保有物件</span><b>${t.cnt}件</b></div><div class="kpi"><span class="lbl">取得総額</span><b>${yen(t.acq)}円</b></div>
+ <div class="kpi"><span class="lbl">借入残高</span><b>${yen(t.bal)}円</b></div><div class="kpi ${dsr>.6?'alert':''}"><span class="lbl">返済比率（年間返済÷年間収入）</span><b>${pct(dsr)}</b></div>
+ <div class="kpi"><span class="lbl">戸建の固定資産税評価額</span><b>${yen(t.ev)}円</b></div><div class="kpi"><span class="lbl">リフォーム費用 累計</span><b>${yen(t.ref)}円</b></div>${PL.length?`<div class="kpi" style="grid-column:1/-1"><span class="lbl">購入予定 ${PL.length}件を含めた満室想定（年）</span><b>${yen(t.fy+pfy)}円</b></div>`:''}</div></section>
+ <h2>一棟物件</h2><div class="scroll"><table><thead><tr><th>物件名</th><th>入居</th><th>入居率</th><th class="num">月額収入</th><th class="num">年間返済</th><th class="num">返済比率</th><th class="num">借入残高</th></tr></thead><tbody>
+ ${BL.map((b,i)=>{const c=t.bs[i];return `<tr class="click" data-go="b-${esc(b.id)}"><td>${esc(bn(b))}</td><td>${c.occ}/${c.u}戸</td><td><div class="bar"><i style="width:${(c.rate||0)*100}%"></i></div></td><td class="num">${yen(c.m)}</td><td class="num">${b.pay?yen(c.py):'－'}</td><td class="num">${pct(c.dsr)}</td><td class="num">${yen(b.bal)}</td></tr>`}).join('')}</tbody></table></div>
+ <h2>戸建・土地の現況</h2><div class="cards">${ST.map(s=>`<div class="panel"><span class="pill p-${esc(s)}">${esc(s)}</span><div class="big" style="font-size:30px;margin-top:6px">${sc[s]||0}<small style="font-size:14px"> 件</small></div></div>`).join('')}</div>
+ `}
+
+function vHouses(){let list=H.filter(h=>(!fst||h.status===fst)&&(!q||(h.name+h.addr+'No.'+h.no).includes(q))&&(!fcity||city(h.addr)===fcity)&&(!freb||(h.rebuild||'未入力')===freb)&&(!fkind||h.kind===fkind));
+ const SK={no:(a,b)=>N(a.no)-N(b.no),city:(a,b)=>city(a.addr).localeCompare(city(b.addr),'ja')||N(a.no)-N(b.no),yield:(a,b)=>(yl(b,hc(b))||-1)-(yl(a,hc(a))||-1),ask:(a,b)=>N(b.status==='入居中'?b.rent:b.ask)-N(a.status==='入居中'?a.rent:a.ask),date:(a,b)=>(b.date||'').localeCompare(a.date||''),price:(a,b)=>hc(b).total-hc(a).total};
+ list=list.slice().sort(SK[sortK]||SK.no);
+ const hs=list.map(hc),sum=k=>hs.reduce((a,o)=>a+N(o[k]),0);
+ const cities=[...new Set(H.map(h=>city(h.addr)))].sort((a,b)=>a.localeCompare(b,'ja')),rebs=[...new Set(H.map(h=>h.rebuild||'未入力'))],kinds=[...new Set(H.map(h=>h.kind).filter(Boolean))];
+ const opt=(v,arr,all)=>`<option value="">${all}</option>`+arr.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+ return `<div class="tools"><input type="search" id="q" placeholder="物件名・住所・Noで検索" value="${esc(q)}" aria-label="検索">
+ <button class="chip" data-st="" aria-pressed="${!fst}">すべて</button>${ST.map(s=>`<button class="chip" data-st="${esc(s)}" aria-pressed="${fst===s}">${esc(s)}</button>`).join('')}
+ <button class="btn pri" id="addH">＋ 物件を追加</button></div>
+ <div class="tools sel"><label>並べ替え<select id="sortK">${[['no','No順'],['city','市区町村順'],['yield','利回りが高い順'],['ask','賃料が高い順'],['price','取得総額が高い順'],['date','取得日が新しい順']].map(([k,l])=>`<option value="${k}" ${k===sortK?'selected':''}>${l}</option>`).join('')}</select></label>
+ <label>市区町村<select id="fcity">${opt(fcity,cities,'すべて')}</select></label><label>再建築<select id="freb">${opt(freb,rebs,'すべて')}</select></label><label>種別<select id="fkind">${opt(fkind,kinds,'すべて')}</select></label>
+ ${(fcity||freb||fkind||sortK!=='no')?'<button class="btn sm" id="fclr">条件をクリア</button>':''}</div>
+ <div class="hcards">${list.map((h,i)=>{const c=hs[i],y=yl(h,c);return `<div class="panel hc" data-h="${esc(h.id)}"><div class="hrow"><b>No.${esc(h.no)} ${esc(h.name)}</b><span class="pill p-${esc(h.status)}">${esc(h.status)}</span></div>
+ <div class="lbl">${esc(h.addr||'')}</div><div class="mini"><div><span class="lbl">${h.status==='入居中'?'月額賃料':'募集賃料'}</span><b>${yen(h.status==='入居中'?h.rent:h.ask)}円</b>${h.status==='入居中'&&h.moveIn?`<span class="lbl" style="display:block">${wa(h.moveIn)}入居</span>`:''}</div><div><span class="lbl">取得総額</span><b>${yen(c.total)}円</b></div><div><span class="lbl">利回り（満室想定）</span><b>${y!=null&&y<10?pct(y):'－'}</b></div><div><span class="lbl">再建築</span><b>${esc(h.rebuild||'－')}</b></div></div>
+ ${mg(h)}<div class="hact" style="margin-top:10px">${glink(h)}${phl(h)}${adl(h)}${dlink(hUrl(h),'資料')}<button class="btn sm">詳細・編集</button></div></div>`}).join('')||'<p>該当する物件がありません</p>'}</div>
+ <div class="scroll htable"><table><thead><tr><th>No</th><th>物件名</th><th>現況</th><th class="num">月額賃料</th><th>入居日</th><th class="num">募集賃料</th><th class="num">取得総額</th><th class="num">評価額</th><th class="num">固都税(年)</th><th class="num">リフォーム</th><th>取得日</th><th>地図・資料</th></tr></thead><tbody>
+ ${list.map((h,i)=>{const c=hs[i];return `<tr class="click" data-h="${esc(h.id)}"><td>${esc(h.no)}</td><td>${esc(h.name)}</td><td><span class="pill p-${esc(h.status)}">${esc(h.status)}</span></td><td class="num">${h.status==='入居中'?yen(h.rent):'－'}</td><td class="nw">${h.status==='入居中'&&h.moveIn?wa(h.moveIn):'－'}</td><td class="num">${h.status!=='入居中'?yen(h.ask):'－'}</td><td class="num">${yen(c.total)}</td><td class="num">${c.ev?yen(c.ev):'<span style="color:var(--warn)">未入力</span>'}</td><td class="num">${yen(h.tax)}</td><td class="num">${c.ref?yen(c.ref):'－'}</td><td class="nw">${wa(h.date)}</td><td class="nw">${glink(h,'地図')} ${dlink(hUrl(h),'資料')}</td></tr>`}).join('')||'<tr><td colspan="11">該当する物件がありません</td></tr>'}
+ </tbody><tfoot><tr><td></td><td>${list.length}件</td><td></td><td class="num">${yen(sum('m'))}</td><td></td><td></td><td class="num">${yen(sum('total'))}</td><td class="num">${yen(sum('ev'))}</td><td class="num">${yen(list.reduce((a,h)=>a+N(h.tax),0))}</td><td class="num">${yen(sum('ref'))}</td><td></td><td></td></tr></tfoot></table></div>
+ <p class="lbl">行をタップすると詳細の確認・編集ができます。物件価格は売買代金＋固都税清算金等の支払額です。</p>`}
+
+function vBuildings(){return `<div class="tools"><button class="btn pri" id="addB">＋ 一棟物件を追加</button></div><div class="cards">${BL.map(b=>{const c=bc(b);return `<button class="panel bcard" data-go="b-${esc(b.id)}"><h3>${esc(bn(b))}</h3><div class="lbl">${esc(b.addr||'')}</div>
+ <div class="mini"><div><span class="lbl">入居</span><b>${c.occ}/${c.u}戸（${pct(c.rate)}）</b></div><div><span class="lbl">月額収入</span><b>${yen(c.m)}円</b></div><div><span class="lbl">表面利回り</span><b>${pct(c.yl)}</b></div><div><span class="lbl">返済比率</span><b>${pct(c.dsr)}</b></div></div></button>`}).join('')}</div>`}
+
+function vB(b){if(!b)return '<div class="msg">物件が見つかりません。</div>';const c=bc(b),R=b.rooms||[],O=b.other||[],F=b.reform||[];
+ const sel=(v,opts,attr)=>`<select class="cell" ${attr}>${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+ const inp=(v,attr,n)=>`<input class="cell ${n?'n':''}" ${attr} value="${esc(n&&v!=null?Number(v).toLocaleString('ja-JP'):v??'')}" ${n?'inputmode="numeric"':''}>`;
+ return `<button class="back" data-go="buildings">← 一棟物件一覧へ</button>
+ <div class="hrow"><h2 style="margin:4px 0">${esc(bn(b))}</h2>${mg(b)}<div class="hact">${glink(b,'Googleマップで見る')}${phl(b)}${adl(b)}${dlink(bUrl(b),'Googleドライブのフォルダを開く')}<button class="btn" id="editB">物件情報・借入を編集</button></div></div>
+ <section class="hero"><div class="panel"><div class="lbl">月額収入（現況）</div><div class="big">${yen(c.m)}<small style="font-size:18px"> 円</small></div>
+ <div class="kpis" style="margin-top:14px"><div class="kpi"><span class="lbl">入居</span><b>${c.occ}/${c.u}戸（${pct(c.rate)}）</b></div><div class="kpi"><span class="lbl">年間収入 現況／満室</span><b>${yen(c.y)}／${yen(c.fy)}</b></div>
+ <div class="kpi"><span class="lbl">表面利回り 現況／満室</span><b>${pct(c.yl)}／${pct(c.fyl)}</b></div><div class="kpi ${c.dsr>.6?'alert':''}"><span class="lbl">返済比率</span><b>${pct(c.dsr)}</b></div></div></div>
+ <div class="panel info">${[['所在地',b.addr],['構造',b.struct],['築年月',b.built],['取得日',wa(b.date)],['取得価額',yen(b.price)+'円'],['固都税(年)',yen(b.tax)+'円'],['借入先',b.bank||'未入力'],['当初借入額',yen(b.loan)+'円'],['金利',b.rate!=null?Number(b.rate).toFixed(3)+'%':'－'],['返済期間',b.term],['毎月返済額',yen(b.pay)+'円'],['借入残高',yen(b.bal)+'円'],['残高時点',b.baldate]].map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v??'－')}</b></div>`).join('')}</div></section>
+ ${b.note?`<p class="lbl">${esc(b.note)}</p>`:''}
+ <h2>部屋別賃料（その場で編集できます）</h2><div class="scroll"><table><thead><tr><th>号室</th><th>間取り</th><th class="num">面積㎡</th><th>入居状況</th><th>契約開始日</th><th class="num">賃料</th><th class="num">共益費</th><th class="num">月額合計</th><th class="num">募集賃料</th><th>備考</th><th></th></tr></thead><tbody>
+ ${R.map((r,i)=>`<tr data-r="${i}"><td>${inp(r.room,'data-k="room"')}</td><td>${inp(r.lay,'data-k="lay"')}</td><td>${inp(r.area,'data-k="area"',1)}</td><td>${sel(r.status,['入居中','空室','リフォーム中'],'data-k="status"')}</td><td><input class="cell" type="date" data-k="start" value="${esc(r.start||'')}"></td><td>${inp(r.rent,'data-k="rent"',1)}</td><td>${inp(r.cam,'data-k="cam"',1)}</td><td class="num">${r.status==='入居中'?yen(N(r.rent)+N(r.cam)):'－'}</td><td>${inp(r.ask,'data-k="ask"',1)}</td><td>${inp(r.note,'data-k="note"')}</td><td><button class="btn sm del" data-delr="${i}" aria-label="この部屋を削除">削除</button></td></tr>`).join('')}
+ </tbody><tfoot><tr><td colspan="3"><button class="btn sm" id="addR">＋ 部屋を追加</button></td><td>${c.occ}/${c.u}戸</td><td></td><td colspan="2"></td><td class="num">${yen(c.occR)}</td><td class="num">${yen(R.filter(r=>r.status!=='入居中').reduce((a,r)=>a+N(r.ask),0))}</td><td colspan="2"></td></tr></tfoot></table></div>
+ <h2>その他収入（駐車場・看板・太陽光など）</h2><div class="scroll"><table><thead><tr><th>項目</th><th>状況</th><th class="num">月額（現況）</th><th class="num">月額（満室想定）</th><th>備考</th><th></th></tr></thead><tbody>
+ ${O.map((o,i)=>`<tr data-o="${i}"><td>${inp(o.name,'data-k="name"')}</td><td>${sel(o.status,['稼働中','空き'],'data-k="status"')}</td><td>${inp(o.amt,'data-k="amt"',1)}</td><td>${inp(o.full,'data-k="full"',1)}</td><td>${inp(o.note,'data-k="note"')}</td><td><button class="btn sm del" data-delo="${i}">削除</button></td></tr>`).join('')}
+ </tbody><tfoot><tr><td><button class="btn sm" id="addO">＋ 項目を追加</button></td><td></td><td class="num">${yen(c.oN)}</td><td class="num">${yen(O.reduce((a,o)=>a+N(o.full),0))}</td><td colspan="2"></td></tr></tfoot></table></div>
+ ${refTable(F,'f')}`}
+
+const refTable=(F,k)=>`<h2>リフォーム費用</h2><div class="scroll"><table><thead><tr><th>日付</th><th>内容</th><th>業者</th><th class="num">金額（税込）</th><th></th></tr></thead><tbody>
+ ${F.map((r,i)=>`<tr data-${k}="${i}"><td><input class="cell" type="date" data-k="date" value="${esc(r.date||'')}"></td><td><input class="cell" data-k="item" value="${esc(r.item||'')}"></td><td><input class="cell" data-k="vendor" value="${esc(r.vendor||'')}"></td><td><input class="cell n" inputmode="numeric" data-k="amount" value="${r.amount!=null?Number(r.amount).toLocaleString('ja-JP'):''}"></td><td><button class="btn sm del" data-del${k}="${i}">削除</button></td></tr>`).join('')||'<tr><td colspan="5" class="lbl">まだ記録がありません</td></tr>'}
+ </tbody><tfoot><tr><td colspan="3"><button class="btn sm" id="add${k.toUpperCase()}">＋ リフォーム費用を追加</button></td><td class="num">${yen(F.reduce((a,r)=>a+N(r.amount),0))}</td><td></td></tr></tfoot></table></div>`;
+
+function vTodo(){const it=(h,x)=>`<button class="ti" data-h="${esc(h.id)}"><span>No.${esc(h.no)} ${esc(h.name)}</span><small>${x!=null?esc(x):esc(city(h.addr))}</small></button>`;
+ const wait=H.filter(h=>h.acqTax==null&&(h.status==='購入予定'||(h.date&&(Date.now()-new Date(h.date))<300*864e5)));
+ const G=[
+  ['購入予定（決済日が未定）',H.filter(h=>h.status==='購入予定'&&!h.date),'決まったら「No.○の取得日は○日」と送ってください',null],
+  ['購入予定で売買代金が未入力',H.filter(h=>h.status==='購入予定'&&h.price==null),'',null],
+  ['不動産取得税の通知待ち',wait,'予想額は固定資産税評価額×税率（法人のため中古住宅の控除なし・宅地は評価額の1/2）の概算。通知書が届いたら送ってください',h=>{const e=estTax(h);return (e!=null?'予想 '+yen(e)+'円':'評価額待ち')+'・'+taxWin(h)}],
+  ['リフォーム中',H.filter(h=>h.status==='リフォーム中'),'終わったら募集中に切り替えます',null],
+  ['募集中（空室）',H.filter(h=>h.status==='募集中'),'募集賃料 合計 月'+yen(H.filter(h=>h.status==='募集中').reduce((a,h)=>a+N(h.ask),0))+'円',h=>'月'+yen(h.ask)+'円'],
+  ['評価額・固都税が未入力（保有分）',H.filter(h=>OWN(h)&&((!h.land&&!h.bldg)||h.tax==null)),'固定資産税の通知書・評価証明書を送ってください',null],
+  ['再建築が「要確認」',H.filter(h=>h.rebuild==='要確認'),'',null]];
+ const bm=BL.filter(b=>!b.bank);
+ const al=alerts(),AL=al.A.length+(al.fix?1:0);
+ return `${AL?`<div class="panel" style="margin-bottom:12px"><b>お知らせ</b><ul class="todo">${al.fix?`<li>${esc(al.fix)}</li>`:''}${al.A.map(([x,t])=>`<li>${esc(x.no?'No.'+x.no+' '+x.name:x.name)}：${esc(t)}</li>`).join('')}</ul></div>`:''}<h2 style="margin-top:4px">やること</h2><div class="todos">${G.filter(g=>g[1].length).map(([t,l,n,f])=>`<details class="panel td"><summary><b>${l.length}</b><span>${esc(t)}</span></summary>${n?`<p class="lbl">${esc(n)}</p>`:''}<div class="tl">${l.map(h=>it(h,f?f(h):null)).join('')}</div></details>`).join('')}
+ ${bm.length?`<details class="panel td"><summary><b>${bm.length}</b><span>借入（返済予定表）が未入力</span></summary><div class="tl">${bm.map(b=>`<button class="ti" data-go="b-${esc(b.id)}"><span>${esc(bn(b))}</span></button>`).join('')}</div></details>`:''}</div>`}
+
+function vMap(){const pts=[...H.map(h=>({x:h,k:'h'})),...BL.map(b=>({x:b,k:'b'}))].map(o=>({...o,g:gpos(o.x)})).filter(o=>o.g);
+ const B=mapZ==='kk'?[33.80,33.98,130.62,131.02]:[Math.min(...pts.map(o=>o.g[0]))-.08,Math.max(...pts.map(o=>o.g[0]))+.08,Math.min(...pts.map(o=>o.g[1]))-.1,Math.max(...pts.map(o=>o.g[1]))+.1];
+ const W=1000,cl=Math.cos(33.6*Math.PI/180),Hh=Math.round(W*(B[1]-B[0])/((B[3]-B[2])*cl));
+ const X=g=>(g[1]-B[2])/(B[3]-B[2])*W,Y=g=>(B[1]-g[0])/(B[1]-B[0])*Hh;
+ const inb=g=>g[0]>=B[0]&&g[0]<=B[1]&&g[1]>=B[2]&&g[1]<=B[3];
+ const KK=['小倉','八幡','門司','若松','戸畑'];
+ const REF=[['北九州',33.883,130.875],['福岡',33.590,130.401],['久留米',33.319,130.508],['飯塚',33.646,130.691],['直方',33.744,130.729],['行橋',33.729,130.983],['田川',33.639,130.806],['佐賀',33.249,130.299],['大分',33.238,131.613],['佐伯',32.960,131.900],['臼杵',33.126,131.805],['宗像',33.805,130.540],['小倉',33.884,130.882],['八幡',33.862,130.80],['門司',33.945,130.960],['若松',33.905,130.811],['戸畑',33.896,130.829]].filter(r=>mapZ==='kk'?KK.includes(r[0]):!KK.includes(r[0]));
+ const col=o=>o.k==='b'||o.x.status==='入居中'?'var(--ink)':o.x.status==='購入予定'?'var(--card)':o.x.status==='募集中'?'var(--acc)':'var(--mut)';
+ const vis=pts.filter(o=>inb(o.g));
+ return `<div class="panel" style="margin-bottom:12px"><a class="btn" href="${MYMAP}" target="_blank" rel="noopener">Googleマップで全物件を見る（マイマップ）</a><p class="lbl" style="margin:8px 0 0">本物のGoogleマップ上に全物件のピンを色分けで表示します（会社アカウント yano@ でログインして開いてください）。下の図は位置関係の簡易図です。</p></div><div class="tools"><button class="chip" data-z="all" aria-pressed="${mapZ==='all'}">全体</button><button class="chip" data-z="kk" aria-pressed="${mapZ==='kk'}">北九州市を拡大</button>
+ <span class="lbl">ピンを押すと物件名と「Googleマップで開く」が出ます。黒＝入居中・一棟、白＝購入予定、青＝募集中、灰＝その他</span></div>
+ <div class="panel" style="padding:8px"><svg class="map" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="保有物件の位置図">
+ ${REF.map(r=>`<text x="${X([r[1],r[2]]).toFixed(0)}" y="${Y([r[1],r[2]]).toFixed(0)}" class="ref">${r[0]}</text>`).join('')}
+ ${vis.map(o=>{const x=X(o.g),y=Y(o.g),id=(o.k==='b'?'b:':'h:')+o.x.id;return `<g class="pin" data-pin="${esc(id)}" tabindex="0"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${o.k==='b'?11:8}" fill="${col(o)}" stroke="var(--ink)" stroke-width="2"${o.x.status==='購入予定'?' stroke-dasharray="3 2"':''}/>${mapZ==='kk'?`<text x="${(x+11).toFixed(0)}" y="${(y+5).toFixed(0)}" class="pl">${o.k==='b'?esc(bn(o.x).split(' ')[0]):esc(o.x.no)}</text>`:''}</g>`}).join('')}
+ </svg></div><div id="pinInfo" class="panel" style="margin-top:12px">${pinHtml()}</div>
+ <h2>市区町村別</h2><div class="cards">${[...new Set(pts.map(o=>city(o.x.addr)))].sort((a,b)=>a.localeCompare(b,'ja')).map(c=>`<div class="panel"><b>${esc(c)}</b><ul class="todo">${pts.filter(o=>city(o.x.addr)===c).map(o=>`<li>${o.k==='b'?esc(bn(o.x)):'No.'+esc(o.x.no)+' '+esc(o.x.name)} ${glink(o.x,'地図')}</li>`).join('')}</ul></div>`).join('')}</div>`}
+function pinHtml(){if(!pinSel)return '<span class="lbl">地図上のピンを選んでください。</span>';const [k,id]=pinSel.split(':');const x=k==='b'?BL.find(b=>b.id===id):H.find(h=>h.id===id);if(!x)return '';
+ return `<div class="hrow"><b>${k==='b'?esc(bn(x)):'No.'+esc(x.no)+' '+esc(x.name)}</b>${k==='h'?`<span class="pill p-${esc(x.status)}">${esc(x.status)}</span>`:''}</div><div class="lbl">${esc(x.addr||'')}</div>
+ <div class="hact" style="margin-top:10px">${glink(x,'Googleマップで開く')}${dlink(k==='b'?bUrl(x):hUrl(x),'資料')}${k==='b'?`<button class="btn sm" data-go="b-${esc(x.id)}">詳細</button>`:`<button class="btn sm" data-h="${esc(x.id)}">詳細・編集</button>`}</div>`}
+
+/* 追加機能：入居・契約／入金チェック／収支・修繕／売却試算 */
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dleft=s=>s?Math.round((new Date(s+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5):null;
+const ci=(v,a,n,t)=>`<input class="cell ${n?'n':''}" ${a} type="${t||'text'}" value="${esc(n&&v!=null&&v!==''?Number(v).toLocaleString('ja-JP'):v??'')}" ${n?'inputmode="numeric"':''}>`;
+let payYM=today().slice(0,7),PAY={},payUnsub=null,saleSel='',saleP=null,saleRate=34;
+const units=()=>{const u=[];H.filter(h=>h.status==='入居中').forEach(h=>u.push({k:'h:'+h.id,label:'No.'+h.no+' '+h.name,rent:N(h.rent),go:{h:h.id}}));
+ BL.forEach(b=>(b.rooms||[]).forEach((r,i)=>{if(r.status==='入居中')u.push({k:'b:'+b.id+':'+i,label:bn(b)+' '+(r.room||((i+1)+'番目')),rent:N(r.rent)+N(r.cam),go:{b:b.id}})}));
+ BL.forEach(b=>(b.other||[]).forEach((o,i)=>{if(o.status==='稼働中')u.push({k:'o:'+b.id+':'+i,label:bn(b)+' '+o.name,rent:N(o.amt),go:{b:b.id}})}));return u};
+const FIXM={4:'第1期',7:'第2期',12:'第3期',2:'第4期'};
+function alerts(){const A=[],m=new Date().getMonth()+1;
+ const own=H.filter(OWN);
+ own.forEach(h=>{const d=dleft(h.cEnd);if(h.status==='入居中'&&d!=null&&d<=90)A.push([h,'契約満了 '+wa(h.cEnd)+(d<0?'（期限切れ）':'（あと'+d+'日）')]);
+  const i=dleft(h.insEnd);if(i!=null&&i<=60)A.push([h,'火災保険の満期 '+wa(h.insEnd)+(i<0?'（切れています）':'（あと'+i+'日）')])});
+ BL.forEach(b=>{const i=dleft(b.insEnd);if(i!=null&&i<=60)A.push([b,'火災保険の満期 '+wa(b.insEnd)+(i<0?'（切れています）':'（あと'+i+'日）')]);
+  (b.rooms||[]).forEach(r=>{const d=dleft(r.end);if(r.status==='入居中'&&d!=null&&d<=90)A.push([b,(r.room||'')+'号室 契約満了 '+wa(r.end)+'（あと'+d+'日）'])})});
+ const ft=own.reduce((a,h)=>a+N(h.tax),0)+BL.reduce((a,b)=>a+N(b.tax),0);
+ return {A,fix:FIXM[m]?`今月は固定資産税の${FIXM[m]}の納期です（4・7・12・2月払いの場合。実際の納期は納税通知書で確認してください）。年税額合計 ${yen(ft)}円 → 1期あたり約${yen(Math.round(ft/4))}円`:'',noIns:own.filter(h=>!h.insEnd).length+BL.filter(b=>!b.insEnd).length}}
+function vContract(){const own=H.filter(h=>OWN(h)&&h.kind!=='土地'&&h.kind!=='底地');const al=alerts();
+ return `<div class="panel" style="margin-bottom:14px"><b>お知らせ</b><ul class="todo">${al.fix?`<li>${esc(al.fix)}</li>`:''}${al.A.map(([x,t])=>`<li>${esc(x.no?'No.'+x.no+' '+x.name:x.name)}：${esc(t)}</li>`).join('')||'<li>90日以内の契約満了・60日以内の保険満期はありません。</li>'}${al.noIns?`<li>火災保険の満期が未入力の物件が ${al.noIns}件あります。保険証券を送ってください。</li>`:''}</ul></div>
+ <h2>戸建の入居者・契約・火災保険</h2><p class="lbl">入力するとその場で保存されます。</p><div class="scroll"><table class="ct"><thead><tr><th>No</th><th>物件名</th><th>現況</th><th>入居者名</th><th>契約開始</th><th>契約満了</th><th>更新料</th><th>火災保険会社</th><th>保険満期</th><th>保険料(年)</th><th>補償内容</th></tr></thead><tbody>
+ ${own.map(h=>`<tr data-ch="${esc(h.id)}"><td>${esc(h.no)}</td><td class="nw">${esc(h.name)}</td><td><span class="pill p-${esc(h.status)}">${esc(h.status)}</span></td><td>${ci(h.tenant,'data-k="tenant"')}</td><td>${ci(h.cStart,'data-k="cStart"',0,'date')}</td><td>${ci(h.cEnd,'data-k="cEnd"',0,'date')}</td><td>${ci(h.renewFee,'data-k="renewFee"',1)}</td><td>${ci(h.insCo,'data-k="insCo"')}</td><td>${ci(h.insEnd,'data-k="insEnd"',0,'date')}</td><td>${ci(h.insPrem,'data-k="insPrem"',1)}</td><td>${ci(h.insCover,'data-k="insCover"')}</td></tr>`).join('')}</tbody></table></div>
+ <h2>一棟物件の火災保険</h2><div class="scroll"><table class="ct"><thead><tr><th>物件名</th><th>火災保険会社</th><th>保険満期</th><th>保険料(年)</th><th>補償内容</th></tr></thead><tbody>
+ ${BL.map(b=>`<tr data-cb="${esc(b.id)}"><td class="nw">${esc(bn(b))}</td><td>${ci(b.insCo,'data-k="insCo"')}</td><td>${ci(b.insEnd,'data-k="insEnd"',0,'date')}</td><td>${ci(b.insPrem,'data-k="insPrem"',1)}</td><td>${ci(b.insCover,'data-k="insCover"')}</td></tr>`).join('')}</tbody></table></div>
+ <h2>一棟物件の入居者・契約</h2>${BL.map(b=>`<h3 style="margin:14px 0 6px">${esc(bn(b))}</h3><div class="scroll"><table class="ct"><thead><tr><th>号室</th><th>現況</th><th>入居者名</th><th>入居日</th><th>契約満了</th><th>賃料＋共益費</th></tr></thead><tbody>${(b.rooms||[]).map((r,i)=>`<tr data-cr="${esc(b.id)}:${i}"><td>${esc(r.room||'－')}</td><td>${esc(r.status||'')}</td><td>${ci(r.tenant,'data-k="tenant"')}</td><td>${esc(r.start?wa(r.start):'－')}</td><td>${ci(r.end,'data-k="end"',0,'date')}</td><td class="num">${r.status==='入居中'?yen(N(r.rent)+N(r.cam)):'－'}</td></tr>`).join('')}</tbody></table></div>`).join('')}`}
+function vPay(){const U=units(),tot=U.reduce((a,u)=>a+u.rent,0),pd=U.filter(u=>PAY[u.k]),pt=pd.reduce((a,u)=>a+u.rent,0);
+ return `<div class="tools"><label class="sel"><span class="lbl">対象の月</span><input type="month" id="payYM" value="${esc(payYM)}" style="min-height:40px;font-size:16px"></label>
+ <span class="lbl">入金を確認したらチェックしてください。管理会社の送金明細でまとめて確認する場合も、物件ごとにチェックできます。</span></div>
+ <div class="panel" style="margin-bottom:12px"><div class="mini"><div><span class="lbl">入金済み</span><b>${pd.length} / ${U.length}件</b></div><div><span class="lbl">入金額</span><b>${yen(pt)}円 / ${yen(tot)}円</b></div></div>
+ <div class="bar" style="margin-top:10px;height:10px"><i style="width:${tot?pt/tot*100:0}%"></i></div></div>
+ <div class="paylist">${U.map(u=>`<label class="pay ${PAY[u.k]?'ok':''}"><input type="checkbox" data-pay="${esc(u.k)}" ${PAY[u.k]?'checked':''}><span>${esc(u.label)}</span><b>${yen(u.rent)}円</b></label>`).join('')||'<p>入居中の物件がありません</p>'}</div>`}
+function vPL(){const rows=[...H.filter(OWN).map(h=>{const c=hc(h);return{n:'No.'+h.no+' '+h.name,y:c.y,exp:N(h.tax)+N(h.insPrem),ref:c.ref,pay:0}}),...BL.map(b=>{const c=bc(b);return{n:bn(b),y:c.y,exp:N(b.tax)+N(b.insPrem),ref:c.ref,pay:c.py}})];
+ const max=Math.max(1,...rows.map(r=>Math.max(r.y,r.exp+r.pay)));const ty=rows.reduce((a,r)=>a+r.y,0),te=rows.reduce((a,r)=>a+r.exp+r.pay,0);
+ const R=[];H.forEach(h=>(h.reform||[]).forEach(f=>R.push({...f,n:'No.'+h.no+' '+h.name,go:'h:'+h.id})));BL.forEach(b=>(b.reform||[]).forEach(f=>R.push({...f,n:bn(b),go:'b:'+b.id})));R.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ return `<div class="panel" style="margin-bottom:14px"><div class="mini"><div><span class="lbl">年間収入（現況）</span><b>${yen(ty)}円</b></div><div><span class="lbl">年間の固都税・保険・返済</span><b>${yen(te)}円</b></div><div><span class="lbl">差引（年）</span><b>${yen(ty-te)}円</b></div><div><span class="lbl">修繕費 累計</span><b>${yen(R.reduce((a,f)=>a+N(f.amount),0))}円</b></div></div>
+ <p class="lbl" style="margin-top:8px">黒＝年間収入（現況）　灰＝年間の固定資産税＋火災保険料＋借入返済。管理手数料・修繕費は含みません。</p></div>
+ <h2>物件ごとの年間収支</h2><div class="panel plg">${rows.filter(r=>r.y||r.exp||r.pay).sort((a,b)=>(b.y-b.exp-b.pay)-(a.y-a.exp-a.pay)).map(r=>`<div class="plr"><span class="pln">${esc(r.n)}</span><div class="plb"><i class="in" style="width:${r.y/max*100}%"></i><i class="ex" style="width:${(r.exp+r.pay)/max*100}%"></i></div><span class="plv ${r.y-r.exp-r.pay<0?'neg':''}">${yen(r.y-r.exp-r.pay)}円</span></div>`).join('')}</div>
+ <h2>修繕の履歴（全物件）</h2><p class="lbl">追加・修正は各物件の詳細画面の「リフォーム・修繕費用」から行えます。</p><div class="scroll"><table><thead><tr><th>日付</th><th>物件</th><th>内容</th><th>業者</th><th class="num">金額</th></tr></thead><tbody>${R.map(f=>`<tr class="click" data-rg="${esc(f.go)}"><td class="nw">${f.date?wa(f.date):'－'}</td><td>${esc(f.n)}</td><td>${esc(f.item||'')}</td><td>${esc(f.vendor||'')}</td><td class="num">${yen(f.amount)}</td></tr>`).join('')||'<tr><td colspan="5">まだ修繕の記録がありません。工事の請求書などを送っていただければ入力します。</td></tr>'}</tbody></table></div>`}
+const stamp=p=>p<=1e6?500:p<=5e6?1000:p<=1e7?5000:p<=5e7?10000:p<=1e8?30000:p<=5e8?60000:160000;
+function vSale(){const opts=[...H.filter(OWN).map(h=>['h:'+h.id,'No.'+h.no+' '+h.name]),...BL.map(b=>['b:'+b.id,bn(b)])];if(!saleSel&&opts[0])saleSel=opts[0][0];
+ const [k,id]=saleSel.split(':');const x=k==='b'?BL.find(b=>b.id===id):H.find(h=>h.id===id);if(!x)return '<p>物件がありません</p>';
+ const book=k==='b'?N(x.price)+N(x.scrivener)+N(x.regTax)+bc(x).ref:hc(x).total+N(x.scrivener)+N(x.regTax)+hc(x).ref;
+ const P=saleP??0,fee=P?Math.round((P>4e6?P*0.03+60000:P>2e6?P*0.04+20000:P*0.05)*1.1):0,st=P?stamp(P):0,rel=k==='b'&&N(x.bal)?20000:0,loan=k==='b'?N(x.bal):0;
+ const gain=P-book-fee-st-rel,tax=gain>0?Math.round(gain*saleRate/100):0,net=P-fee-st-rel-loan-tax;
+ return `<div class="panel"><div class="fg"><label>物件<select id="saleSel">${opts.map(([v,l])=>`<option value="${esc(v)}" ${v===saleSel?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+ <label>売却想定価格（円）<input id="saleP" inputmode="numeric" value="${P?P.toLocaleString('ja-JP'):''}" placeholder="例：3,000,000"></label>
+ <label>法人税等の実効税率（%）<input id="saleRate" inputmode="decimal" value="${esc(saleRate)}"></label></div>
+ <div class="info" style="margin-top:14px">
+ <div><span>売却価格</span><b>${yen(P)}円</b></div><div><span>仲介手数料（上限・税込）</span><b>−${yen(fee)}円</b></div><div><span>売買契約書の印紙（目安）</span><b>−${yen(st)}円</b></div>
+ ${k==='b'?`<div><span>抵当権抹消の登記費用（目安）</span><b>−${yen(rel)}円</b></div><div><span>借入の一括返済（残高）</span><b>−${yen(loan)}円</b></div>`:''}
+ <div><span>帳簿上の取得費の目安（取得総額＋登記費用＋修繕）</span><b>${yen(book)}円</b></div><div><span>売却益の目安</span><b>${yen(gain)}円</b></div><div><span>法人税等の目安（売却益×${esc(saleRate)}%）</span><b>−${yen(tax)}円</b></div>
+ </div><div class="big" style="margin-top:14px;font-size:34px">手取り ${yen(net)}<small style="font-size:16px"> 円</small></div>
+ <p class="lbl">概算です。建物の減価償却を引いていないため、実際の帳簿価額はこれより低く、売却益と税金は大きくなります。正確な金額は顧問税理士に確認してください。</p></div>`}
+function bindFeat(m){
+ m.querySelectorAll('tr[data-ch] [data-k]').forEach(e=>e.addEventListener('change',()=>{const h=H.find(x=>x.id===e.closest('tr').dataset.ch);const k=e.dataset.k;h[k]=['renewFee','insPrem'].includes(k)?pn(e.value):(e.value.trim()||null);saveH();toast('保存しました')}));
+ m.querySelectorAll('tr[data-cb] [data-k]').forEach(e=>e.addEventListener('change',()=>{const b=BL.find(x=>x.id===e.closest('tr').dataset.cb);const k=e.dataset.k;b[k]=k==='insPrem'?pn(e.value):(e.value.trim()||null);saveB(b);toast('保存しました')}));
+ m.querySelectorAll('tr[data-cr] [data-k]').forEach(e=>e.addEventListener('change',()=>{const [bid,i]=e.closest('tr').dataset.cr.split(':');const b=BL.find(x=>x.id===bid);b.rooms[+i][e.dataset.k]=e.value.trim()||null;saveB(b);toast('保存しました')}));
+ const py=$('#payYM');if(py)py.onchange=()=>{payYM=py.value||today().slice(0,7);subPay()};
+ m.querySelectorAll('[data-pay]').forEach(e=>e.onchange=()=>{PAY[e.dataset.pay]=e.checked?today():null;if(!e.checked)delete PAY[e.dataset.pay];save('pay/'+payYM,{paid:PAY});render()});
+ m.querySelectorAll('[data-rg]').forEach(e=>e.onclick=()=>{const [k,id]=e.dataset.rg.split(':');k==='h'?openH(id):go('b-'+id)});
+ const ss=$('#saleSel');if(ss)ss.onchange=()=>{saleSel=ss.value;render()};
+ const sp=$('#saleP');if(sp)sp.onchange=()=>{saleP=pn(sp.value);render()};
+ const sr=$('#saleRate');if(sr)sr.onchange=()=>{const v=parseFloat(sr.value);saleRate=isFinite(v)?v:34;render()};}
+function subPay(){if(!db)return;if(payUnsub)try{payUnsub()}catch(e){};PAY={};payUnsub=db.doc('pay/'+payYM).onSnapshot(s=>{PAY=s.exists?(s.data().paid||{}):{};if(view==='pay'&&!$('#modal').classList.contains('on'))render()},()=>{})}
+
+function vRoad(){const cnt={};H.forEach(h=>{const r=h.rebuild||'未入力';cnt[r]=(cnt[r]||0)+1});
+ return `<div class="tools">${Object.entries(cnt).map(([k,v])=>`<span class="pill p-${esc(k)}">${esc(k)} ${v}件</span>`).join(' ')}</div>
+ <div class="scroll"><table class="stack"><thead><tr><th>No</th><th>物件名</th><th>地番</th><th>道路種別</th><th>接道方向・公道/私道</th><th>幅員</th><th>接道長さ</th><th>セットバック</th><th>再建築</th><th>根拠・注意点</th><th>資料</th></tr></thead><tbody>
+ ${H.map(h=>`<tr class="click" data-h="${esc(h.id)}"><td>${esc(h.no)}</td><td>${esc(h.name)}</td><td>${esc(h.chiban||'－')}</td><td>${esc(h.road||'－')}</td><td>${esc(h.roadDir||'－')}</td><td>${esc(h.width||'－')}</td><td>${esc(h.frontage||'－')}</td><td>${esc(h.setback||'－')}</td><td>${h.rebuild?`<span class="pill p-${esc(h.rebuild)}">${esc(h.rebuild)}</span>`:'－'}</td><td style="min-width:260px">${esc(h.rebuildNote||'')}</td><td>${dlink(hUrl(h),'開く')||'－'}</td></tr>`).join('')}</tbody></table></div>
+ <p class="lbl">出典：重要事項説明書・役所調査シート・登記簿（最終版_3の接道・地番報告書）。銀行提出用Excelには再建築の列は出しません。</p>`}
+
+/* 編集ダイアログ */
+const DOCK=['調査シート','評価公課証明書','住宅地図','道路種別','建物謄本','土地謄本','公図'];
+const MGL=()=>{const d=['(有)不動産総合サービスセンター'];[...H,...BL].forEach(x=>{if(x.mgmt&&!d.includes(x.mgmt))d.push(x.mgmt)});return d};
+const fld=(l,k,v,t='text',w)=>`<label class="${w?'w':''}">${esc(l)}${t==='mgmt'?`<select data-f="${k}" onchange="if(this.value==='__new'){const t=document.createElement('input');t.dataset.f=this.dataset.f;t.placeholder='管理会社名を入力';this.replaceWith(t);t.focus()}"><option value="">（未設定）</option>${MGL().map(m=>`<option ${m===v?'selected':''}>${esc(m)}</option>`).join('')}<option value="__new">＋ 新しい管理会社を追加…</option></select>`:t==='area'?`<textarea data-f="${k}" rows="2">${esc(v??'')}</textarea>`:t==='status'?`<select data-f="${k}">${ST.map(s=>`<option ${s===v?'selected':''}>${s}</option>`).join('')}</select>`:`<input data-f="${k}" type="${t==='n'?'text':t}" ${t==='n'?'inputmode="numeric"':''} value="${esc(t==='n'&&v!=null?Number(v).toLocaleString('ja-JP'):v??'')}">`}</label>`;
+const NK=['scrivener','regTax','acqTax','no','units','rent','ask','price','fees','land','bldg','tax','fude','landArea','bldgArea','loan','pay','bal','rate'];
+function openH(id){const isNew=!id;const h=isNew?{id:'h'+Date.now(),no:Math.max(0,...H.map(x=>N(x.no)))+1,status:'リフォーム中',kind:'戸建',reform:[]}:JSON.parse(JSON.stringify(H.find(x=>x.id===id)));
+ h.reform=h.reform||[];
+ const d=$('#dlg');const draw=()=>{d.innerHTML=`<div class="hrow"><h3>${isNew?'物件を追加':'No.'+esc(h.no)+' '+esc(h.name)}</h3><span class="hact">${glink(h,'Googleマップで見る')}${phl(h)}${adl(h)}${dlink(hUrl(h),'Googleドライブのフォルダを開く')}</span></div>
+ <fieldset><legend>基本</legend><div class="fg">${fld('No','no',h.no,'n')}${fld('物件名','name',h.name)}${fld('所在地','addr',h.addr,'text',1)}${fld('種別','kind',h.kind)}${fld('構造','struct',h.struct)}${fld('戸数','units',h.units,'n')}${fld('現況','status',h.status,'status')}${fld('月額賃料（入居中）','rent',h.rent,'n')}${fld('入居日','moveIn',h.moveIn,'date')}${fld('管理会社','mgmt',h.mgmt,'mgmt')}${fld('SUUMOの掲載URL','suumo',h.suumo,'text',1)}${fld('ジモティーの掲載URL','jimoty',h.jimoty,'text',1)}${fld('募集賃料（月額）','ask',h.ask,'n')}${fld('取得日','date',h.date,'date')}${fld('GoogleドライブのフォルダURL（空欄なら会社の共有ドライブの物件フォルダを開きます）','driveUrl',h.driveUrl,'text',1)}</div></fieldset>
+ <fieldset><legend>金額・評価・税</legend><div class="fg">${fld('物件価格（清算金含む）','price',h.price,'n')}${fld('取得諸費用','fees',h.fees,'n')}${fld('評価額 土地','land',h.land,'n')}${fld('評価額 建物','bldg',h.bldg,'n')}${fld('固定資産税等（年）','tax',h.tax,'n')}${fld('土地面積㎡','landArea',h.landArea,'n')}${fld('建物面積㎡','bldgArea',h.bldgArea,'n')}</div></fieldset>
+ <fieldset><legend>取得時の費用・不動産取得税</legend><div class="fg">${fld('司法書士報酬','scrivener',h.scrivener,'n')}${fld('登録免許税等（実費含む）','regTax',h.regTax,'n')}${fld('不動産取得税（通知書の額）','acqTax',h.acqTax,'n')}${fld('不動産取得税 納期限','acqTaxDue',h.acqTaxDue,'date')}${fld('不動産取得税 納付日','acqTaxPaid',h.acqTaxPaid,'date')}${fld('不動産取得税メモ','acqTaxMemo',h.acqTaxMemo,'text',1)}</div><p class="lbl">不動産取得税の予想額：${estTax(h)!=null?yen(estTax(h))+'円（概算）':'評価額が入ると計算します'}／通知書が届く目安：${esc(taxWin(h))}</p></fieldset>
+ <fieldset><legend>接道・再建築</legend><div class="fg">${fld('地番','chiban',h.chiban,'text',1)}${fld('筆数','fude',h.fude,'n')}${fld('道路種別','road',h.road)}${fld('接道方向・公道/私道','roadDir',h.roadDir)}${fld('幅員','width',h.width)}${fld('接道長さ','frontage',h.frontage)}${fld('セットバック','setback',h.setback)}${fld('再建築','rebuild',h.rebuild)}${fld('判定の根拠・注意点','rebuildNote',h.rebuildNote,'area',1)}</div></fieldset>
+ ${h.docs?`<fieldset><legend>資料の有無</legend><div class="info">${DOCK.map((k,i)=>`<div><span>${k}</span><b>${esc(h.docs[i]||'－')}</b></div>`).join('')}</div></fieldset>`:''}
+ <fieldset><legend>備考</legend><div class="fg">${fld('備考','note',h.note,'area',1)}</div></fieldset>
+ <div id="hrf">${refTable(h.reform,'g')}</div>
+ <div class="dfoot">${isNew?'':'<button class="btn del" id="delH">この物件を削除</button>'}<span class="sp"></span><button class="btn" id="cx">閉じる</button><button class="btn pri" id="ok">保存</button></div>`;
+ const pull=()=>{d.querySelectorAll('[data-f]').forEach(e=>{const k=e.dataset.f;h[k]=NK.includes(k)?pn(e.value):(e.value.trim()||null)});
+  d.querySelectorAll('[data-g]').forEach(tr=>{const r=h.reform[+tr.dataset.g];tr.querySelectorAll('[data-k]').forEach(e=>{r[e.dataset.k]=e.dataset.k==='amount'?pn(e.value):e.value||null})})};
+ $('#addG').onclick=()=>{pull();h.reform.push({date:null,item:'',vendor:'',amount:null});draw()};
+ d.querySelectorAll('[data-delg]').forEach(b=>b.onclick=()=>{pull();h.reform.splice(+b.dataset.delg,1);draw()});
+ $('#cx').onclick=close;
+ $('#ok').onclick=()=>{pull();if(!h.name){toast('物件名を入力してください');return}const i=H.findIndex(x=>x.id===h.id);if(i<0)H.push(h);else H[i]=h;H.sort((a,b)=>N(a.no)-N(b.no));saveH();close();render()};
+ const dl=$('#delH');if(dl)dl.onclick=()=>{if(dl.dataset.c){H=H.filter(x=>x.id!==h.id);saveH();close();render();toast('削除しました')}else{dl.dataset.c=1;dl.textContent='もう一度押すと削除します'}}};
+ draw();$('#modal').classList.add('on');d.querySelector('input')?.focus()}
+
+function openB(id){const isNew=!id;const b=isNew?{id:'b'+Date.now(),order:BL.length+1,rooms:[],other:[],reform:[]}:JSON.parse(JSON.stringify(BL.find(x=>x.id===id)));
+ const d=$('#dlg');d.innerHTML=`<h3>${isNew?'一棟物件を追加':esc(bn(b))+'の物件情報・借入'}</h3>
+ <fieldset><legend>物件</legend><div class="fg">${fld('物件名','name',b.name)}${fld('所在地','addr',b.addr,'text',1)}${fld('構造','struct',b.struct)}${fld('築年月','built',b.built)}${fld('総戸数','units',b.units,'n')}${fld('取得日','date',b.date,'date')}${fld('取得価額','price',b.price,'n')}${fld('固定資産税等（年）','tax',b.tax,'n')}${fld('司法書士報酬','scrivener',b.scrivener,'n')}${fld('登録免許税等','regTax',b.regTax,'n')}${fld('不動産取得税（通知書の額）','acqTax',b.acqTax,'n')}${fld('管理会社','mgmt',b.mgmt,'mgmt',1)}${fld('SUUMOの掲載URL','suumo',b.suumo,'text',1)}${fld('ジモティーの掲載URL','jimoty',b.jimoty,'text',1)}${fld('GoogleドライブのフォルダURL（空欄なら会社の共有ドライブの物件フォルダを開きます）','driveUrl',b.driveUrl,'text',1)}</div></fieldset>
+ <fieldset><legend>借入</legend><div class="fg">${fld('借入先','bank',b.bank)}${fld('当初借入額','loan',b.loan,'n')}${fld('融資実行日','ldate',b.ldate,'date')}${fld('金利（年%）','rate',b.rate,'n')}${fld('返済期間','term',b.term,'text',1)}${fld('毎月返済額','pay',b.pay,'n')}${fld('借入残高','bal',b.bal,'n')}${fld('残高の時点','baldate',b.baldate)}</div></fieldset>
+ <fieldset><legend>備考</legend><div class="fg">${fld('備考','note',b.note,'area',1)}</div></fieldset>
+ <div class="dfoot">${isNew?'':'<button class="btn del" id="delB">この物件を削除</button>'}<span class="sp"></span><button class="btn" id="cx">閉じる</button><button class="btn pri" id="ok">保存</button></div>`;
+ $('#cx').onclick=close;
+ $('#ok').onclick=()=>{d.querySelectorAll('[data-f]').forEach(e=>{const k=e.dataset.f;b[k]=NK.includes(k)?pn(e.value):(e.value.trim()||null)});if(!b.name){toast('物件名を入力してください');return}
+  const i=BL.findIndex(x=>x.id===b.id);if(i<0)BL.push(b);else BL[i]=b;save('bldgs/'+b.id,b);close();if(isNew)go('b-'+b.id);else render()};
+ const dl=$('#delB');if(dl)dl.onclick=()=>{if(dl.dataset.c){BL=BL.filter(x=>x.id!==b.id);db&&db.doc('bldgs/'+b.id).delete().catch(()=>toast('削除に失敗しました'));close();go('buildings')}else{dl.dataset.c=1;dl.textContent='もう一度押すと削除します'}};
+ $('#modal').classList.add('on')}
+function close(){$('#modal').classList.remove('on')}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+function bind(){const m=$('#main');bindFeat(m);
+ m.querySelectorAll('[data-go]').forEach(e=>e.addEventListener('click',()=>go(e.dataset.go)));
+ m.querySelectorAll('[data-h]').forEach(e=>e.addEventListener('click',ev=>{if(ev.target.closest('a'))return;openH(e.dataset.h)}));
+ m.querySelectorAll('[data-st]').forEach(e=>e.addEventListener('click',()=>{fst=e.dataset.st;render()}));
+ const qi=$('#q');if(qi)qi.addEventListener('input',()=>{q=qi.value.trim();const p=qi.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)});
+ const a=$('#addH');if(a)a.onclick=()=>openH(null);
+ [['#sortK',v=>sortK=v],['#fcity',v=>fcity=v],['#freb',v=>freb=v],['#fkind',v=>fkind=v]].forEach(([sel,f])=>{const e=$(sel);if(e)e.onchange=()=>{f(e.value);render()}});
+ const fc=$('#fclr');if(fc)fc.onclick=()=>{sortK='no';fcity=freb=fkind='';render()};
+ m.querySelectorAll('[data-z]').forEach(e=>e.onclick=()=>{mapZ=e.dataset.z;render()});
+ const pickPin=e=>{pinSel=e.dataset.pin;const pi=$('#pinInfo');pi.innerHTML=pinHtml();pi.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>openH(b.dataset.h));pi.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));m.querySelectorAll('.pin').forEach(p=>p.classList.toggle('on',p===e));pi.scrollIntoView({block:'nearest',behavior:'smooth'})};
+ m.querySelectorAll('.pin').forEach(e=>{e.addEventListener('click',()=>pickPin(e));e.addEventListener('keydown',ev=>{if(ev.key==='Enter')pickPin(e)})});
+const ab=$('#addB');if(ab)ab.onclick=()=>openB(null);
+ if(!view.startsWith('b-'))return;const b=BL.find(x=>'b-'+x.id===view);if(!b)return;
+ $('#editB').onclick=()=>openB(b.id);
+ const NUMK=['area','rent','cam','ask','amt','full','amount'];
+ const wire=(attr,arr)=>m.querySelectorAll(`tr[data-${attr}]`).forEach(tr=>tr.querySelectorAll('[data-k]').forEach(e=>e.addEventListener('change',()=>{const o=arr()[+tr.dataset[attr]];const k=e.dataset.k;o[k]=NUMK.includes(k)?pn(e.value):(e.value||null);saveB(b);render()})));
+ b.reform=b.reform||[];
+ wire('r',()=>b.rooms);wire('o',()=>b.other);wire('f',()=>b.reform);
+ const del=(attr,arr)=>m.querySelectorAll(`[data-del${attr}]`).forEach(e=>e.addEventListener('click',()=>{if(e.dataset.c){arr().splice(+e.getAttribute('data-del'+attr),1);saveB(b);render()}else{e.dataset.c=1;e.textContent='確定'}}));
+ del('r',()=>b.rooms);del('o',()=>b.other);del('f',()=>b.reform);
+ $('#addR').onclick=()=>{b.rooms.push({room:null,lay:null,area:null,status:'空室',start:null,rent:null,cam:null,ask:null,note:null});saveB(b);render()};
+ $('#addO').onclick=()=>{b.other.push({name:'',status:'稼働中',amt:null,full:null,note:null});saveB(b);render()};
+ $('#addF').onclick=()=>{b.reform.push({date:null,item:'',vendor:'',amount:null});saveB(b);render()}}
+
+/* Excel出力 */
+async function exp(internal){if(typeof XLSX==='undefined'){toast('Excel出力の準備ができていません');return}
+ const dl=await claude.use('downloads');if(!dl){toast('この画面ではダウンロードできません');return}
+ const t=tot(),wb=XLSX.utils.book_new(),asOf=jf.format(new Date())+'現在';
+ const add=(name,rows,w)=>{const s=XLSX.utils.aoa_to_sheet(rows);s['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,s,name)};
+ add('総括表',[['保有不動産 総括表'],['株式会社HM WORLD　'+asOf],[],['区分','物件数','取得総額(円)','月額収入(現況)','年間収入(現況)','年間収入(満室想定)','借入残高(円)','年間返済額(円)'],
+  ['戸建・土地等',t.HO.length,t.hs.reduce((a,o)=>a+o.total,0),t.hs.reduce((a,o)=>a+o.m,0),t.hs.reduce((a,o)=>a+o.y,0),t.hs.reduce((a,o)=>a+o.fy,0),0,0],
+  ['一棟物件',BL.length,BL.reduce((a,b)=>a+N(b.price),0),t.bs.reduce((a,o)=>a+o.m,0),t.bs.reduce((a,o)=>a+o.y,0),t.bs.reduce((a,o)=>a+o.fy,0),t.bal,t.py],
+  ['合計',t.cnt,t.acq,t.m,t.y,t.fy,t.bal,t.py],[],['返済比率（年間返済÷年間収入）',t.y?Math.round(t.py/t.y*1000)/10+'%':''],['戸建の固定資産税評価額 合計',t.ev]],[30,10,16,16,16,18,16,16]);
+ const hh=['No','物件名','所在地','種別','構造','戸数','取得日','物件価格','取得諸費用','取得総額','評価額 土地','評価額 建物','評価額 合計','固定資産税等(年)','現況','月額賃料','募集賃料','年間賃料(現況)','年間賃料(満室想定)','土地面積㎡','建物面積㎡','地番','リフォーム費用'];
+ const hi=internal?['司法書士報酬','登録免許税','不動産取得税(通知額)','不動産取得税(予想)','取得税 納期限','道路種別','接道方向','幅員','接道長さ','セットバック','再建築','判定の根拠']:[];
+ add('戸建・土地等一覧',[hh.concat(hi),...(internal?H:t.HO).map(h=>{const c=hc(h);return [h.no,h.name,h.addr,h.kind,h.struct,h.units,h.date?wa(h.date):'',h.price,h.fees,c.total,h.land,h.bldg,c.ev||null,h.tax,h.status,h.status==='入居中'?h.rent:null,h.status!=='入居中'?h.ask:null,c.y,c.fy,h.landArea,h.bldgArea,h.chiban,c.ref||null].concat(internal?[h.scrivener,h.regTax,h.acqTax,estTax(h),h.acqTaxDue?wa(h.acqTaxDue):'',h.road,h.roadDir,h.width,h.frontage,h.setback,h.rebuild,h.rebuildNote]:[])})],[5,24,36,7,8,6,16,12,12,12,13,13,13,12,11,10,10,12,14,10,10,24,12].concat(internal?[12,12,14,14,16,24,22,12,10,14,8,50]:[]));
+ add('一棟物件一覧',[['物件名','所在地','構造','総戸数','入居戸数','入居率','取得日','取得価額','借入先','当初借入額','金利(%)','借入残高','毎月返済額','年間返済額','月額収入','年間収入(現況)','年間収入(満室想定)','表面利回り','返済比率'],
+  ...BL.map((b,i)=>{const c=t.bs[i];return [b.name,b.addr,b.struct,c.u,c.occ,c.rate!=null?Math.round(c.rate*1000)/10+'%':'',b.date?wa(b.date):'',b.price,b.bank,b.loan,b.rate,b.bal,b.pay,c.py||null,c.m,c.y,c.fy,c.yl!=null?Math.round(c.yl*1000)/10+'%':'',c.dsr!=null?Math.round(c.dsr*1000)/10+'%':'']})],[22,34,20,8,8,8,16,14,22,14,8,14,12,12,12,14,16,10,10]);
+ BL.forEach(b=>add(b.name.slice(0,28),[[b.name+' 部屋別賃料明細'],[asOf],[],['号室','間取り','面積㎡','入居状況','契約開始日','賃料','共益費','月額合計','募集賃料','備考'],
+  ...(b.rooms||[]).map(r=>[r.room,r.lay,r.area,r.status,r.start?wa(r.start):'',r.rent,r.cam,r.status==='入居中'?N(r.rent)+N(r.cam):null,r.status!=='入居中'?r.ask:null,r.note]),[],['その他収入','状況','月額(現況)','月額(満室想定)','備考'],...(b.other||[]).map(o=>[o.name,o.status,o.amt,o.full,o.note])],[10,10,8,10,16,10,8,10,10,20]));
+ const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
+ const ymd=`${td.getFullYear()}${String(td.getMonth()+1).padStart(2,'0')}${String(td.getDate()).padStart(2,'0')}`;
+ try{await dl.save({filename:`HM_WORLD_保有物件一覧_${internal?'社内用':'銀行提出用'}_${ymd}.xlsx`,data:buf});toast('Excelを保存しました')}catch(e){if(e&&e.code!=='declined')toast('保存できませんでした')}}
+$('#expBank').onclick=()=>exp(false);$('#expAll').onclick=()=>exp(true);
+
+/* 起動 */
+view=location.hash.slice(1)||'summary';render();
+(async()=>{db=await claude.use('db');
+ if(!db){$('#state').textContent='';$('#main').innerHTML='<div class="msg warn">データに接続できません。画面を再読み込みしてください。</div>';return}
+ const timer=setTimeout(()=>{$('#state').textContent='データにまだ接続できていません。少し待ってください。'},10000);
+ let HB=[],INB=[],inbOK=false;
+let PAT=[];
+const mergeInbox=()=>{const ids=new Set(HB.map(x=>x.id));const add=INB.filter(x=>x&&x.id&&!ids.has(x.id));H=HB.concat(add.map(x=>JSON.parse(JSON.stringify(x))));
+ let ch=0;PAT.forEach(p=>{if(p.del){const n=H.length;H=H.filter(x=>x.id!==p.id);if(H.length!==n)ch++;return}const h=H.find(x=>x.id===p.id);if(h&&p.set){Object.entries(p.set).forEach(([k,v])=>{if(JSON.stringify(h[k])!==JSON.stringify(v)){h[k]=v;ch++}})}});
+ if(loaded.h&&inbOK&&(INB.length||PAT.length)&&canWrite){if(add.length||ch)saveH();INB=[];PAT=[];save('app/inbox',{items:[],patches:[]})}};
+db.doc('app/inbox').onSnapshot(s=>{INB=s.exists?(s.data().items||[]):[];PAT=s.exists?(s.data().patches||[]):[];inbOK=true;mergeInbox();if(loaded.h&&!$('#modal').classList.contains('on'))render()},e=>{inbOK=true});
+subPay();subCF();
+db.doc('kpi/occ').onSnapshot(s=>{OCC=s.exists?(s.data().months||{}):{};occOK=true;recOcc();if(view==='kpi'&&!$('#modal').classList.contains('on'))render()},()=>{});
+db.doc('app/houses').onSnapshot(s=>{clearTimeout(timer);HB=s.exists?(s.data().items||[]).map(x=>JSON.parse(JSON.stringify(x))):[];loaded.h=true;mergeInbox();setTimeout(recOcc,1500);$('#state').textContent='最新';if(!$('#modal').classList.contains('on'))render()},e=>{$('#state').textContent='読み込みに失敗しました'});
+ db.collection('bldgs').onSnapshot(s=>{clearTimeout(timer);BL=s.docs.map(d=>JSON.parse(JSON.stringify(d.data()))).sort((a,b)=>N(a.order)-N(b.order));loaded.b=true;
+  const ae=document.activeElement;if(ae&&ae.classList.contains('cell'))return;if(!$('#modal').classList.contains('on'))render()},e=>{$('#state').textContent='読み込みに失敗しました'});
+})();
+}
+</script>
+</body>
+</html>
