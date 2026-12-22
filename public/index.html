@@ -452,13 +452,13 @@ function vHouses(){let list=H.filter(h=>(!fst||h.status===fst)&&(!q||(h.name+h.a
 let shG='';const shBusy=()=>{const a=document.activeElement;return !!(a&&a.closest&&a.closest('#shw')&&a.classList.contains('cell'))};let shLate=false;
 const SHG=['入居・賃料','金額・評価','接道・再建築','契約・保険'];
 const SHC=[['status','現況','s',0],['kind','種別','t',0],['addr','所在地','t',0,240],['rent','月額賃料','n',0],['moveIn','入居日','d',0],['ask','募集賃料','n',0],['mgmt','管理会社','m',0],
- ['date','取得日','d',1],['price','物件価格','n',1],['fees','取得諸費用','n',1],['_total','取得総額','c',1],['land','評価額 土地','n',1],['bldg','評価額 建物','n',1],['tax','固都税（年）','n',1],['_ref','リフォーム','c',1],['_yl','利回り（満室）','c',1],['landArea','土地㎡','n',1],['bldgArea','建物㎡','n',1],['struct','構造','t',1],
+ ['date','取得日','d',1],['price','物件価格','n',1],['fees','取得諸費用','n',1],['_total','取得総額','c',1],['land','評価額 土地','n',1],['bldg','評価額 建物','n',1],['tax','固都税（年）','n',1],['_ref','リフォーム','c',1],['_yl','満室利回り','c',1],['landArea','土地㎡','n',1],['bldgArea','建物㎡','n',1],['struct','構造','t',1],
  ['chiban','地番','t',2,160],['road','道路種別','t',2,140],['roadDir','接道方向・公道/私道','t',2,150],['width','幅員','t',2],['frontage','接道長さ','t',2],['setback','セットバック','t',2],['rebuild','再建築','t',2],['rebuildNote','根拠・注意点','t',2,320],
  ['tenant','入居者名','t',3,130],['cStart','契約開始','d',3],['cEnd','契約満了','d',3],['renewFee','更新料','n',3],['insCo','火災保険会社','t',3,130],['insEnd','保険満期','d',3],['insPrem','保険料（年）','n',3],['note','備考','t',3,320]];
 const SHB=[['addr','所在地','t',0,240],['struct','構造','t',0],['built','築年月','t',0],['units','総戸数','n',0],['mgmt','管理会社','m',0],['_m','月収入','c',0],['date','取得日','d',0],['price','取得価額','n',0],['tax','固都税（年）','n',0],['bank','借入先','t',0],['loan','当初借入額','n',0],['rate','金利（年%）','n',0],['pay','毎月返済額','n',0],['bal','借入残高','n',0],['insCo','火災保険会社','t',0],['insEnd','保険満期','d',0],['insPrem','保険料（年）','n',0],['note','備考','t',0,320]];
 const shCalc=(x,k)=>{if(k==='_m')return yen(bc(x).m);const c=hc(x);if(k==='_total')return yen(c.total);if(k==='_ref')return c.ref?yen(c.ref):'－';const y=yl(x,c);return y!=null&&y<10?pct(y):'－'};
 const shFmt=v=>v==null||v===''?'':typeof v==='number'?v.toLocaleString('ja-JP',{maximumFractionDigits:10}):String(v);
-const shLong=c=>c[2]==='t'&&(c[4]||0)>=130;
+const shLong=c=>c[2]==='t';
 const shIn=(x,c,who)=>{const [k,l,t]=c;const at=`class="cell${t==='n'?' n':''}${t==='d'&&!x[k]?' emp':''}" data-sh="${k}" data-ty="${t}" aria-label="${esc(who+' '+l)}" title="${esc(shFmt(x[k]))}"${canWrite?'':' disabled'}`;
  if(t==='s')return `<select ${at}>${ST.map(s=>`<option ${s===x[k]?'selected':''}>${esc(s)}</option>`).join('')}</select>`;
  if(t==='m')return `<select ${at}><option value="">（未設定）</option>${MGL().map(m=>`<option ${m===x[k]?'selected':''}>${esc(m)}</option>`).join('')}</select>`;
