@@ -89,7 +89,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--ink)}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;white-space:nowrap;border:1px solid var(--line)}
 .p-入居中,.p-可,.p-稼働中{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.p-募集中,.p-空室{border-color:var(--acc);color:var(--acc)}
+.p-募集中,.p-空室,.p-募集予定{border-color:var(--acc);color:var(--acc)}.p-募集予定{border-style:dashed}
 .p-購入予定{border-style:dashed}
 .p-不可,.p-判定不可{border-color:var(--warn);color:var(--warn)}
 .todo li{margin:3px 0}
@@ -276,7 +276,7 @@ const dfold=id=>'https://drive.google.com/drive/folders/'+id+'?authuser='+encode
 const hUrl=h=>durl(h.driveUrl)||(DRV_H[h.id]?dfold(DRV_H[h.id]):null);
 const bUrl=b=>durl(b.driveUrl)||(DRV_B[b.id]?dfold(DRV_B[b.id]):null);
 $('#drvRoot').href=dfold('17KpSaeKQTCeM2c2hiZSTHuv_Pbxf-pjS');
-const ST=['入居中','募集中','リフォーム中','保留','土地売却','購入予定'];
+const ST=['入居中','募集中','募集予定','リフォーム中','保留','土地売却','購入予定'];
 const OWN=h=>h.status!=='購入予定';
 const GEO={"h01":[33.85563,130.71584],"h02":[33.86013,130.71329],"h03":[33.95232,130.97263],"h04":[33.64209,130.80655],"h05":[33.84452,130.65657],"h06":[33.8313,130.70987],"h07":[33.94823,130.97846],"h08":[32.94542,131.95619],"h09":[33.61102,130.72994],"h10":[33.54883,130.77458],"h11":[33.86562,130.73262],"h12":[33.90451,130.75412],"h13":[33.34882,130.60542],"h14":[33.71172,130.97618],"h15":[33.86054,130.814],"h16":[33.83934,130.73288],"h17":[33.95707,130.99379],"h18":[33.19733,130.3616],"h19":[33.86562,130.73262],"h20":[33.86562,130.73262],"h21":[33.63373,130.71426],"h22":[33.91208,130.95642],"h23":[33.84508,130.74303],"h24":[33.84494,130.74329],"h25":[33.86592,130.81015],"h26":[33.84887,130.91219],"h27":[33.87288,130.82472],"h28":[33.67781,130.8385],"h29":[33.72501,130.748],"h30":[33.93543,130.95052],"h31":[33.24401,130.23889],"h32":[33.89954,130.80136],"h33":[33.87621,130.8243],"h34":[33.86091,130.83846],"h35":[33.89806,130.95819],"h36":[33.23651,130.37463],"h37":[33.20112,130.41487],"h38":[33.61196,131.12384],"h39":[33.13188,131.80458],"h40":[33.7094,130.85118],"h41":[33.72604,130.6673],"h42":[33.60811,130.72783],"h43":[33.89877,130.78355],"h44":[33.95535,130.99321],"h45":[33.62965,130.69121],"h46":[33.66326,130.69507],"h47":[33.79525,130.56779],"h48":[33.7377,130.69768],"h49":[33.65508,131.05957],"h50":[33.86006,130.79883],"h51":[33.3097,130.55711],"h52":[33.91132,130.79633],"h53":[33.86307,130.83028],"h54":[33.89156,130.86269],"h55":[33.52368,130.4007],"h56":[33.53088,130.16908],"grandline":[33.88923,130.8604],"royal":[33.86725,130.78394],"kopo":[33.7367,130.97406]};
 const gpos=x=>(x.lat&&x.lng)?[+x.lat,+x.lng]:GEO[x.id]||null;
@@ -333,7 +333,7 @@ const deb={};const saveB=b=>{const p='bldgs/'+b.id;if(deb[b.id])clearTimeout(deb
 /* 経営分析（入居率・返済比率・月次CF） */
 let occOK=false,OCC={},CF={},CFP={},cfY=2026,kpiEx=false,occRec=false,cfUnsub=null;
 const KO=x=>x.owner||(/個人名義/.test(x.name||'')?'個人':'法人');
-const rentH=h=>OWN(h)&&/戸建|アパート/.test(h.kind||'')&&['入居中','募集中','リフォーム中'].includes(h.status)&&N(h.units||1)>0&&!(h.kind==='アパート'&&!h.units);
+const rentH=h=>OWN(h)&&/戸建|アパート/.test(h.kind||'')&&['入居中','募集中','募集予定','リフォーム中'].includes(h.status)&&N(h.units||1)>0&&!(h.kind==='アパート'&&!h.units);
 const occNow=()=>{const o={};BL.forEach(b=>{const c=bc(b);o[b.id]={u:c.u,o:c.occ}});H.filter(rentH).forEach(h=>{const u=N(h.units)||1;o[h.id]={u,o:h.status==='入居中'?u:0}});return o};
 const ymKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 const recOcc=()=>{if(!occOK||occRec||!db||!canWrite||!loaded.h||!loaded.b)return;occRec=true;const k=ymKey(td),cur=occNow();
@@ -378,7 +378,7 @@ function vKpi(){
  const pv=(CFP.v||{});const ps=(id,m)=>{const v=(pv[id]||{})[m];return typeof v==='number'?v:null};
  const AP=[...BL.map(b=>({id:b.id,n:bn(b),o:KO(b)})),...H.filter(OWN).filter(h=>h.status!=='土地売却').map(h=>({id:h.id,n:`F${h.no} ${h.name}`,o:KO(h)}))];
  const pTot=(lab,f)=>`<tr class="tot"><td colspan="2"><b>${lab}</b></td>${MS.map(m=>{const v=AP.filter(f).reduce((a,p)=>a+N(ps(p.id,m)),0);return `<td class="num"><b>${ny(v)}</b></td>`}).join('')}<td class="num"><b>${ny(AP.filter(f).reduce((a,p)=>a+MS.reduce((x,m)=>x+N(ps(p.id,m)),0),0))}</b></td></tr>`;
- return `${jitsu}<h2>入居率（月別）</h2><div class="tools"><button class="chip" id="kEx0" aria-pressed="${!kpiEx}">全体</button><button class="chip" id="kEx1" aria-pressed="${kpiEx}">再生物件除く（リフォーム中・募集中の戸建を除く）</button></div>
+ return `${jitsu}<h2>入居率（月別）</h2><div class="tools"><button class="chip" id="kEx0" aria-pressed="${!kpiEx}">全体</button><button class="chip" id="kEx1" aria-pressed="${kpiEx}">再生物件除く（リフォーム中・募集中・募集予定の戸建を除く）</button></div>
  <p class="lbl">毎月、アプリを開いたときの入居状況を自動で記録します。令和8年8〜11月は入居日からの推定値です。</p>
  <div class="scroll"><table><thead><tr><th>区分</th><th>物件</th><th>所在地</th><th>取得年月</th><th class="num">総戸数</th>${mk.map(k=>`<th class="num">${mlab(k)} 入居数</th><th class="num">${mlab(k)} 入居率</th>`).join('')}</tr></thead><tbody>
  ${P.map(row).join('')}</tbody><tfoot>${sumr('個人合計',p=>KO(p.x)==='個人')}${sumr('法人合計',p=>KO(p.x)==='法人')}${sumr('総合計',()=>true)}</tfoot></table></div>
@@ -461,9 +461,9 @@ const SHB=[['addr','所在地','t',0,240],['struct','構造','t',0],['built','�
 const shCalc=(x,k)=>{if(k==='_m')return yen(bc(x).m);const c=hc(x);if(k==='_total')return yen(c.total);if(k==='_ref')return c.ref?yen(c.ref):'－';const y=yl(x,c);return y!=null&&y<10?pct(y):'－'};
 const shFmt=v=>v==null||v===''?'':typeof v==='number'?v.toLocaleString('ja-JP',{maximumFractionDigits:10}):String(v);
 const shLong=c=>c[2]==='t';/* 一覧表の列の幅（字の大きさ13pxのとき） */
-const shWd={status:62,kind:40,addr:130,mgmt:88,struct:68,chiban:72,road:104,roadDir:80,width:62,frontage:58,setback:62,rebuild:54,rebuildNote:155,tenant:74,insCo:90,note:155,bank:120,built:76};
+const shWd={kind:40,addr:130,mgmt:88,struct:68,chiban:72,road:104,roadDir:80,width:62,frontage:58,setback:62,rebuild:54,rebuildNote:155,tenant:74,insCo:90,note:155,bank:120,built:76};
 /* 数字の列は、いちばん長い数字が切れない幅にする */
-const shCv=document.createElement('canvas').getContext('2d');const shW=(L,c)=>{if(shWd[c[0]])return shWd[c[0]];if(c[2]==='d')return 98;shCv.font='13px '+getComputedStyle(document.body).fontFamily;return Math.ceil(Math.max(34,...L.map(x=>shCv.measureText(c[2]==='c'?shCalc(x,c[0]):shFmt(x[c[0]])).width)))+19};
+const shCv=document.createElement('canvas').getContext('2d');const shW=(L,c)=>{if(c[0]==='status')return Math.max(50,...L.map(x=>String(x.status||'').length*15.2+15))|0;if(shWd[c[0]])return shWd[c[0]];if(c[2]==='d')return 98;shCv.font='13px '+getComputedStyle(document.body).fontFamily;return Math.ceil(Math.max(34,...L.map(x=>shCv.measureText(c[2]==='c'?shCalc(x,c[0]):shFmt(x[c[0]])).width)))+19};
 const shIn=(x,c,who)=>{const [k,l,t]=c;const at=`class="cell${t==='n'?' n':''}${t==='d'&&!x[k]?' emp':''}" data-sh="${k}" data-ty="${t}" aria-label="${esc(who+' '+l)}" title="${esc(shFmt(x[k]))}"${canWrite?'':' disabled'}`;
  if(t==='s')return `<select ${at}>${ST.map(s=>`<option ${s===x[k]?'selected':''}>${esc(s)}</option>`).join('')}</select>`;
  if(t==='m')return `<select ${at}><option value="">（未設定）</option>${MGL().map(m=>`<option ${m===x[k]?'selected':''}>${esc(m)}</option>`).join('')}</select>`;
@@ -540,6 +540,7 @@ function vTodo(){const it=(h,x)=>`<button class="ti" data-h="${esc(h.id)}"><span
   ['購入予定で売買代金が未入力',H.filter(h=>h.status==='購入予定'&&h.price==null),'',null],
   ['不動産取得税の通知待ち',wait,'予想額は固定資産税評価額×税率（法人のため中古住宅の控除なし・宅地は評価額の1/2）の概算。通知書が届いたら送ってください',h=>{const e=estTax(h);return (e!=null?'予想 '+yen(e)+'円':'評価額待ち')+'・'+taxWin(h)}],
   ['リフォーム中',H.filter(h=>h.status==='リフォーム中'),'終わったら募集中に切り替えます',null],
+  ['募集予定（これから募集）',H.filter(h=>h.status==='募集予定'),'募集を始めたら募集中に切り替えます',h=>h.ask==null?'募集賃料 未定':'月'+yen(h.ask)+'円'],
   ['募集中（空室）',H.filter(h=>h.status==='募集中'),'募集賃料 合計 月'+yen(H.filter(h=>h.status==='募集中').reduce((a,h)=>a+N(h.ask),0))+'円',h=>'月'+yen(h.ask)+'円'],
   ['評価額・固都税が未入力（保有分）',H.filter(h=>OWN(h)&&((!h.land&&!h.bldg)||h.tax==null)),'固定資産税の通知書・評価証明書を送ってください',null],
   ['再建築が「要確認」',H.filter(h=>h.rebuild==='要確認'),'',null]];
@@ -558,7 +559,7 @@ function vMap(){const pts=[...H.map(h=>({x:h,k:'h'})),...BL.map(b=>({x:b,k:'b'})
  const col=o=>o.k==='b'||o.x.status==='入居中'?'var(--ink)':o.x.status==='購入予定'?'var(--card)':o.x.status==='募集中'?'var(--acc)':'var(--mut)';
  const vis=pts.filter(o=>inb(o.g));
  return `<div class="panel" style="margin-bottom:12px"><a class="btn" href="${MYMAP}" target="_blank" rel="noopener">Googleマップで全物件を見る（マイマップ）</a><p class="lbl" style="margin:8px 0 0">本物のGoogleマップ上に全物件のピンを色分けで表示します（会社アカウント yano@ でログインして開いてください）。下の図は位置関係の簡易図です。</p></div><div class="tools"><button class="chip" data-z="all" aria-pressed="${mapZ==='all'}">全体</button><button class="chip" data-z="kk" aria-pressed="${mapZ==='kk'}">北九州市を拡大</button>
- <span class="lbl">ピンを押すと物件名と「Googleマップで開く」が出ます。黒＝入居中・一棟、白＝購入予定、青＝募集中、灰＝その他</span></div>
+ <span class="lbl">ピンを押すと物件名と「Googleマップで開く」が出ます。黒＝入居中・一棟、白＝購入予定、青＝募集中、灰＝その他（募集予定・リフォーム中など）</span></div>
  <div class="panel" style="padding:8px"><svg class="map" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="保有物件の位置図">
  ${REF.map(r=>`<text x="${X([r[1],r[2]]).toFixed(0)}" y="${Y([r[1],r[2]]).toFixed(0)}" class="ref">${r[0]}</text>`).join('')}
  ${vis.map(o=>{const x=X(o.g),y=Y(o.g),id=(o.k==='b'?'b:':'h:')+o.x.id;return `<g class="pin" data-pin="${esc(id)}" tabindex="0"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${o.k==='b'?11:8}" fill="${col(o)}" stroke="var(--ink)" stroke-width="2"${o.x.status==='購入予定'?' stroke-dasharray="3 2"':''}/>${mapZ==='kk'?`<text x="${(x+11).toFixed(0)}" y="${(y+5).toFixed(0)}" class="pl">${o.k==='b'?esc(bn(o.x).split(' ')[0]):'F'+esc(o.x.no)}</text>`:''}</g>`}).join('')}
