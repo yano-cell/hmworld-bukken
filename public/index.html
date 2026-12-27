@@ -46,13 +46,14 @@ main{padding:22px max(4vw,16px) 60px;max-width:1320px;margin:0 auto}
 <header>
   <div class="hrow">
     <div class="brand"><h1>保有物件管理</h1><p>株式会社HM WORLD　<span id="today"></span>　<span class="state" id="state">データを読み込み中…</span></p></div>
-    <div class="hact"><a class="btn dark" id="drvRoot" target="_blank" rel="noopener">資料フォルダ（Googleドライブ）</a><button class="btn dark" id="expBank">銀行提出用Excel</button><button class="btn dark" id="expAll">社内用Excel（接道含む）</button><button class="btn dark" id="expSuumo">SUUMO入稿データ（Excel）</button><button class="btn dark" id="impSuumo">SUUMO入稿Excelを取り込む</button><input type="file" id="impSuumoFile" accept=".xlsx" hidden></div>
+    <div class="hact"><a class="btn dark" id="drvRoot" target="_blank" rel="noopener">資料フォルダ（Googleドライブ）</a><button class="btn pri" id="goBank">銀行提出用</button><details class="menu"><summary class="btn dark">Excel 出力・取り込み ▾</summary><div><button class="btn dark" id="expBank">銀行提出用Excel</button><button class="btn dark" id="expAll">社内用Excel（接道含む）</button><button class="btn dark" id="expSuumo">SUUMO入稿データ（Excel）</button><button class="btn dark" id="impSuumo">SUUMO入稿Excelを取り込む</button></div></details><input type="file" id="impSuumoFile" accept=".xlsx" hidden></div>
   </div>
   <nav aria-label="画面切替">
     <button class="tab" data-v="summary">総括</button>
     <button class="tab" data-v="houses">戸建・土地</button>
     <button class="tab" data-v="sheet">一覧表</button>
     <button class="tab" data-v="buildings">一棟物件</button>
+    <button class="tab" data-v="bank">銀行提出用</button>
     <button class="tab" data-v="road">接道・再建築</button>
     <button class="tab" data-v="map">地図</button>
     <button class="tab" data-v="contract">入居・契約・保険</button>
@@ -88,8 +89,7 @@ tfoot td{font-weight:600;background:var(--soft);border-top:2px solid var(--ink)}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--ink)}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;white-space:nowrap;border:1px solid var(--line)}
-.p-入居中,.p-可,.p-稼働中{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.p-募集中,.p-空室,.p-募集予定{border-color:var(--acc);color:var(--acc)}.p-募集予定{border-style:dashed}
+.p-可,.p-稼働中{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .p-購入予定{border-style:dashed}
 .p-不可,.p-判定不可{border-color:var(--warn);color:var(--warn)}
 .todo li{margin:3px 0}
@@ -166,6 +166,56 @@ legend{font-weight:600;padding-right:8px}
 .dfoot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 .dfoot .sp{flex:1}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111214;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;display:none;z-index:10}
+</style>
+<style>
+/* 現況の色（どの画面でも同じ）。--sc＝濃い色、--sb＝うすい色 */
+.p-入居中,[data-s=入居中]{--sc:light-dark(#14703f,#63d79c);--sb:light-dark(#dff3e6,#16352a)}
+.p-契約済,[data-s=契約済]{--sc:light-dark(#0b6c78,#5fd0dc);--sb:light-dark(#dbf2f4,#123238)}
+.p-募集中,.p-空室,.p-空き,[data-s=募集中],[data-s=空室]{--sc:light-dark(#b83800,#ff9566);--sb:light-dark(#ffe6da,#42231a)}
+.p-募集予定,[data-s=募集予定]{--sc:light-dark(#855a00,#e9bd55);--sb:light-dark(#fdf0cb,#3a3018)}
+.p-リフォーム中,[data-s=リフォーム中]{--sc:light-dark(#1a58a6,#82b4f5);--sb:light-dark(#e0ecfb,#1a2c45)}
+.p-保留,[data-s=保留]{--sc:light-dark(#565b63,#a9afb8);--sb:light-dark(#e9ebee,#2a2d33)}
+.p-土地売却,[data-s=土地売却]{--sc:light-dark(#6c3aa0,#c39bf0);--sb:light-dark(#efe5f9,#30233f)}
+.p-購入予定,[data-s=購入予定]{--sc:light-dark(#565b63,#a9afb8);--sb:light-dark(#fff,#1d1f23)}
+.pill.p-入居中,.pill.p-契約済,.pill.p-募集中,.pill.p-空室,.pill.p-募集予定,.pill.p-リフォーム中,.pill.p-保留,.pill.p-土地売却,.pill.p-購入予定{background:var(--sb);color:var(--sc);border:1px solid var(--sc);font-weight:600}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--sc);flex:none}
+.chip .dot{margin-right:6px;vertical-align:-1px}
+.htable tr[data-s] td:first-child{box-shadow:inset 5px 0 0 var(--sc);padding-left:14px}
+.htable tr[data-s=入居中] td,.occ tr[data-s=入居中] td{background:var(--sb)}
+.hc[data-s]{border-left:6px solid var(--sc)}.hc[data-s=入居中]{background:var(--sb)}
+.sh tbody tr[data-s] td.c0{background:var(--sb);box-shadow:inset 4px 0 0 var(--sc)}.sh tbody tr[data-s] td.st{background:var(--sb)}
+.sh tbody tr[data-s] td.st .cell{color:var(--sc);font-weight:700}
+.sh tbody tr[data-s=入居中]:not(:hover):not(:focus-within) td{background:var(--sb)}
+/* ヘッダーのメニュー */
+.menu{position:relative}.menu summary{list-style:none;display:inline-flex;align-items:center}.menu summary::-webkit-details-marker{display:none}
+.menu div{position:absolute;right:0;top:46px;z-index:8;display:flex;flex-direction:column;gap:6px;background:#1b1d20;border:1px solid #3a3d42;border-radius:10px;padding:10px;width:270px}.menu div .btn{text-align:left}
+@media(max-width:700px){.menu div{right:auto;left:0}}
+@media(max-width:700px){.kpi b{white-space:normal;font-size:17px;overflow-wrap:anywhere}}
+@media(min-width:701px){nav{flex-wrap:wrap}.tab{padding:9px 11px}}
+header .hact a.btn{display:inline-flex;align-items:center;text-decoration:none}
+/* 総括：全物件の色分けボード */
+.sbar{display:flex;gap:2px;height:22px;border-radius:6px;overflow:hidden;margin:12px 0}.sbar i{display:block;background:var(--sc);min-width:4px}
+.leg{display:flex;flex-wrap:wrap;gap:8px}.leg button{display:flex;align-items:center;gap:7px;min-height:38px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 11px;cursor:pointer;color:var(--ink)}.leg b{font-size:18px}
+.bd h3{display:flex;align-items:center;gap:8px;font-size:14px;margin:16px 0 7px}.bd h3 small{color:var(--mut);font-weight:400}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:7px}
+.tile{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 7px;text-align:left;border:0;border-left:4px solid var(--sc);background:var(--sb);border-radius:6px;padding:7px 9px;min-height:50px;cursor:pointer;color:var(--ink);font-size:13px;line-height:1.35}
+.tile b{color:var(--sc)}.tile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tile small{grid-column:1/-1;color:var(--ink);font-size:12px}
+.kpi.good b{color:var(--ok)}
+.bar.oc i{background:light-dark(#14703f,#63d79c)}
+/* 銀行提出用（A4横で印刷・PDF） */
+.bank{color-scheme:light;background:#fff;color:#111;border:1px solid var(--line);padding:26px 28px;font-size:12px;line-height:1.45}
+.bank header{all:unset;display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #111;padding-bottom:8px;margin-bottom:12px}
+.bank h1{font-size:22px}.bank header p{margin:0;text-align:right;font-size:12px}
+.bank h2{font-size:14px;margin:18px 0 6px;padding-left:8px;border-left:5px solid #111}
+.bank h3{font-size:12.5px;margin:12px 0 4px}
+.bank table{font-size:11px;background:#fff}.bank th,.bank td{padding:4px 6px;border:1px solid #c6c9ce}.bank th{position:static;background:#e9ebee;color:#111;font-size:10.5px;text-align:center}
+.bank tfoot td,.bank tr.sum td{background:#f1f2f4;font-weight:700;border-top:2px solid #111}
+.bank tr[data-s=入居中] td{background:var(--sb)}.bank .pill{font-size:10px;padding:0 6px;line-height:1.35}
+.bk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:12px}.bk div{border:1px solid #c6c9ce;border-radius:4px;padding:7px 9px}.bk span{display:block;font-size:10.5px;color:#555}.bk b{font-size:16px;white-space:nowrap}
+.bank .nt{font-size:10.5px;color:#444;margin:6px 0 0;padding-left:16px}
+@media(max-width:900px){.bk{grid-template-columns:repeat(2,minmax(0,1fr))}.bank{padding:16px 12px}.bank table{min-width:900px}}
+@page{size:A4 landscape;margin:9mm}
+@media print{:root{color-scheme:light}body{background:#fff}body>header,#bkOut,#bkGate,.toast,.modal,.np{display:none!important}main{padding:0;max-width:none}.bank{border:0;padding:0}.bank .scroll{overflow:visible}.bank table{min-width:0;font-size:9.5px}.bank th{font-size:9px}.bank td,.bank th{padding:1.6px 4px;line-height:1.35}.bank .pill{font-size:8.5px;line-height:1.2}.bk{grid-template-columns:repeat(6,minmax(0,1fr))}.bank *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.bank tr,.bk{break-inside:avoid}.bank h2,.bank h3{break-after:avoid}.bank tfoot{display:table-row-group}.bank .pb{break-before:page}}
 </style>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
 <div class="toast" id="toast" role="status"></div>
@@ -293,7 +343,9 @@ const glink=(x,t='Googleマップ')=>`<a class="btn sm dlink" href="${esc(gm(x))
 const city=a=>{a=(a||'').replace(/^(福岡県|大分県|佐賀県)/,'');if(/^[^市郡]{2,3}区/.test(a))a='北九州市'+a;const m=a.match(/^(北九州市[^区]+区|福岡市[^区]+区|[^市郡]+?郡[^町村]+?[町村]|[^市]+?市)/);return m?m[1]:'その他'};
 const yl=(h,c)=>c.total>0&&c.fy>0?c.fy/c.total:null;
 let sortK='no',fcity='',freb='',fkind='',mapZ='all',pinSel=null;
-const estTax=h=>{const L=N(h.land),B=N(h.bldg);if(!L&&!B)return null;const lb=L*0.5,lt=lb>=100000?lb*0.03:0;const res=/戸建|アパート|マンション|住宅/.test(h.kind||'戸建');const bt=B>=230000?B*(res?0.03:0.04):0;return Math.floor((lt+bt)/100)*100};
+/* 不動産取得税の予想。免税点は R8.4.1 以降の取得で土地16万・中古家屋34万円未満（それより前は10万・12万円未満）。
+   宅地は評価額の1/2、landFull（山林・田など）は1/2にしない。土地と建物は別々に、課税標準1,000円未満・税額100円未満を切り捨て。1/2と税率3%は R9.3.31 までの取得の決まり */
+const estTax=h=>{const L=N(h.land),B=N(h.bldg);if(!L&&!B)return h.acqEst!=null?N(h.acqEst):null;const nw=!h.date||h.date>='2026-04-01',f=Math.min(N(h.landFull),L),lb=(L-f)/2+f;const t=(b,min,r)=>b>=min?Math.floor(Math.floor(b/1000)*r/100)*100:0;const res=/戸建|アパート|マンション|住宅/.test(h.kind||'戸建');return t(lb,nw?160000:100000,30)+t(B,nw?340000:120000,res?30:40)};
 const addM=(d,m)=>{const [y,mo]=d.split('-').map(Number);const t=new Date(y,mo-1+m,1);return t};
 const ym=t=>{const r=new Intl.DateTimeFormat('ja-JP-u-ca-japanese',{era:'long',year:'numeric',month:'long'}).format(t);return r};
 const taxWin=h=>h.date?ym(addM(h.date,3))+'〜'+ym(addM(h.date,6)).replace(/^令和\d+年/,'')+'ごろ':'取得日が決まると表示';
@@ -410,25 +462,70 @@ function render(){
  if(!loaded.h&&!loaded.b)return;
  document.body.classList.toggle('shv',view==='sheet');const m=$('#main');
  if(view==='sheet'){if(shBusy()){shLate=true;return}m.innerHTML=vSheet()}else if(view==='houses')m.innerHTML=vHouses();else if(view==='buildings')m.innerHTML=vBuildings();
- else if(view.startsWith('b-'))m.innerHTML=vB(BL.find(b=>'b-'+b.id===view));else if(view==='road')m.innerHTML=vRoad();else if(view==='map')m.innerHTML=vMap();else if(view==='contract')m.innerHTML=vContract();else if(view==='pay')m.innerHTML=vPay();else if(view==='pl')m.innerHTML=vPL();else if(view==='sale')m.innerHTML=vSale();else if(view==='kpi')m.innerHTML=vKpi();else m.innerHTML=vSum();
- bind();if(view==='sheet')bindSheet();if(view==='kpi')bindKpi();}
+ else if(view.startsWith('b-'))m.innerHTML=vB(BL.find(b=>'b-'+b.id===view));else if(view==='road')m.innerHTML=vRoad();else if(view==='map')m.innerHTML=vMap();else if(view==='contract')m.innerHTML=vContract();else if(view==='pay')m.innerHTML=vPay();else if(view==='pl')m.innerHTML=vPL();else if(view==='sale')m.innerHTML=vSale();else if(view==='kpi')m.innerHTML=vKpi();else if(view==='bank')m.innerHTML=vBank();else m.innerHTML=vSum();
+ bind();if(view==='sheet')bindSheet();if(view==='kpi')bindKpi();if(view==='bank')bindBank();}
 
+const stCnt=()=>{const c={};H.forEach(h=>c[h.status]=(c[h.status]||0)+1);return c};
+const stChips=()=>{const c=stCnt();return ST.filter(s=>c[s]||fst===s).map(s=>`<button class="chip" data-st="${esc(s)}" data-s="${esc(s)}" aria-pressed="${fst===s}"><i class="dot"></i>${esc(s)} ${c[s]||0}</button>`).join('')};
+const occAll=()=>Object.values(occNow()).reduce((a,o)=>({u:a.u+o.u,o:a.o+o.o}),{u:0,o:0});
+const nmS=n=>String(n||'').replace(/\s*戸建て?/,'').replace(/(\S)(１|２|３|４|５|６|\d)丁目/,'$1$2丁目');
+const tileT=h=>h.status==='入居中'?(h.rent!=null?'月 '+yen(h.rent)+'円':'賃料 未入力'):['募集中','募集予定'].includes(h.status)?(h.ask!=null?'募集 '+yen(h.ask)+'円':'募集賃料 未定'):city(h.addr);
 function vSum(){const t=tot(),max=Math.max(t.fy,t.y,1),dsr=t.y?t.py/t.y:null;const PL=H.filter(h=>!OWN(h)),pfy=PL.reduce((a,h)=>a+N(h.ask)*12,0);
- const miss=[];H.filter(OWN).forEach(h=>{if(!h.land&&!h.bldg)miss.push(`F${h.no} ${h.name}：固定資産税評価額`)});
- BL.forEach(b=>{if(!b.bank)miss.push(`${bn(b)}：借入（返済予定表）`)});
- const sc={};H.forEach(h=>sc[h.status]=(sc[h.status]||0)+1);
+ const ft=t.HO.reduce((a,h)=>a+N(h.tax),0)+BL.reduce((a,b)=>a+N(b.tax),0),sc=stCnt(),oc=occAll(),S=ST.filter(s=>sc[s]);
  const LS=[...H.filter(h=>h.suumo||h.jimoty),...BL.filter(b=>b.suumo||b.jimoty)];
- return `${vTodo()}${LS.length?`<h2>募集の掲載（SUUMO・ジモティー）</h2><div class="panel"><ul class="todo">${LS.map(x=>`<li class="hrow"><span>${x.no!=null?'F'+esc(x.no)+' '+esc(x.name):esc(bn(x))} ${x.status?`<span class="pill p-${esc(x.status)}">${esc(x.status)}</span>`:''}${x.ask&&x.status!=='入居中'?` 募集 月${yen(x.ask)}円`:''}</span><span class="hact">${adl(x)}</span></li>`).join('')}</ul></div>`:''}<section class="hero"><div class="panel"><div class="lbl">月額収入（現況・全物件）</div><div class="big">${yen(t.m)}<small style="font-size:18px"> 円</small></div>
+ return `<section class="hero"><div class="panel"><div class="lbl">月額収入（現況・全物件）</div><div class="big">${yen(t.m)}<small style="font-size:18px"> 円</small></div>
  <div class="scale" aria-label="年間収入 現況と満室想定"><div class="full" style="width:${t.fy/max*100}%"></div><div class="fill" style="width:${t.y/max*100}%"></div>
- <div class="ptr" style="left:calc(${t.y/max*100}% - 1px)"><span>現況 ${yen(t.y)}円/年</span></div></div>
- <div class="ticks"><span>0</span><span>満室想定 ${yen(t.fy)}円/年</span></div></div>
- <div class="panel kpis"><div class="kpi"><span class="lbl">保有物件</span><b>${t.cnt}件</b></div><div class="kpi"><span class="lbl">取得総額</span><b>${yen(t.acq)}円</b></div>
- <div class="kpi"><span class="lbl">借入残高</span><b>${yen(t.bal)}円</b></div><div class="kpi ${dsr>.6?'alert':''}"><span class="lbl">返済比率（年間返済÷年間収入）</span><b>${pct(dsr)}</b></div>
- <div class="kpi"><span class="lbl">戸建の固定資産税評価額</span><b>${yen(t.ev)}円</b></div><div class="kpi"><span class="lbl">リフォーム費用 累計</span><b>${yen(t.ref)}円</b></div>${PL.length?`<div class="kpi" style="grid-column:1/-1"><span class="lbl">購入予定 ${PL.length}件を含めた満室想定（年）</span><b>${yen(t.fy+pfy)}円</b></div>`:''}</div></section>
+ <div class="ptr" style="left:calc(${t.y/max*100}% - 1px)"><span${t.y/max>.6?' style="left:auto;right:6px"':''}>現況 ${yen(t.y)}円/年</span></div></div>
+ <div class="ticks"><span>0</span><span>満室想定 ${yen(t.fy)}円/年</span></div>
+ <div class="mini"><div><span class="lbl">年間返済</span><b>${yen(t.py)}円</b></div><div><span class="lbl">固都税（年）</span><b>${yen(ft)}円</b></div><div><span class="lbl">収入 − 返済 − 固都税（年）</span><b style="color:${t.y-t.py-ft<0?'var(--warn)':'var(--ok)'}">${yen(t.y-t.py-ft)}円</b></div><div><span class="lbl">空きが埋まると（月）</span><b>＋${yen((t.fy-t.y)/12)}円</b></div></div><p class="lbl" style="margin:8px 0 0">管理手数料・修繕費・保険料は引いていません。</p></div>
+ <div class="panel kpis"><div class="kpi"><span class="lbl">保有物件</span><b>${t.cnt}件</b><span class="lbl">一棟${BL.length}・戸建土地等${t.HO.length}</span></div><div class="kpi good"><span class="lbl">入居率（一棟の部屋＋貸す戸建）</span><b>${pct(oc.u?oc.o/oc.u:null)}</b><span class="lbl">${oc.o}／${oc.u}戸</span></div>
+ <div class="kpi"><span class="lbl">借入残高</span><b>${yen(t.bal)}円</b><span class="lbl">毎月返済 ${yen(t.py/12)}円</span></div><div class="kpi ${dsr>.6?'alert':''}"><span class="lbl">返済比率（年間返済÷年間収入）</span><b>${pct(dsr)}</b></div>
+ <div class="kpi"><span class="lbl">取得総額</span><b>${yen(t.acq)}円</b></div><div class="kpi"><span class="lbl">固定資産税評価額（全物件）</span><b>${yen(t.ev+BL.reduce((a,b)=>a+evB(b),0))}円</b></div>${PL.length?`<div class="kpi" style="grid-column:1/-1"><span class="lbl">購入予定 ${PL.length}件を含めた満室想定（年）</span><b>${yen(t.fy+pfy)}円</b></div>`:''}</div></section>
  <h2>一棟物件</h2><div class="scroll"><table><thead><tr><th>物件名</th><th>入居</th><th>入居率</th><th class="num">月額収入</th><th class="num">年間返済</th><th class="num">返済比率</th><th class="num">借入残高</th></tr></thead><tbody>
- ${BL.map((b,i)=>{const c=t.bs[i];return `<tr class="click" data-go="b-${esc(b.id)}"><td>${esc(bn(b))}</td><td>${c.occ}/${c.u}戸</td><td><div class="bar"><i style="width:${(c.rate||0)*100}%"></i></div></td><td class="num">${yen(c.m)}</td><td class="num">${b.pay?yen(c.py):'－'}</td><td class="num">${pct(c.dsr)}</td><td class="num">${yen(b.bal)}</td></tr>`}).join('')}</tbody></table></div>
- <h2>戸建・土地の現況</h2><div class="cards">${ST.map(s=>`<div class="panel"><span class="pill p-${esc(s)}">${esc(s)}</span><div class="big" style="font-size:30px;margin-top:6px">${sc[s]||0}<small style="font-size:14px"> 件</small></div></div>`).join('')}</div>
- `}
+ ${BL.map((b,i)=>{const c=t.bs[i];return `<tr class="click" data-go="b-${esc(b.id)}"><td><b>${esc(bn(b))}</b></td><td class="nw">${c.occ}/${c.u}戸</td><td><div class="hact" style="flex-wrap:nowrap"><div class="bar oc" style="flex:1"><i style="width:${(c.rate||0)*100}%"></i></div><span class="nw">${pct(c.rate)}</span></div></td><td class="num">${yen(c.m)}</td><td class="num">${b.pay?yen(c.py):'－'}</td><td class="num">${pct(c.dsr)}</td><td class="num">${yen(b.bal)}</td></tr>`}).join('')}</tbody></table></div>
+ <h2>戸建・土地の現況</h2><div class="panel bd"><div class="leg">${S.map(s=>`<button data-jump="${esc(s)}" data-s="${esc(s)}" title="この現況だけを一覧で見る"><i class="dot"></i>${esc(s)} <b>${sc[s]}</b></button>`).join('')}</div>
+ <div class="sbar" aria-hidden="true">${S.map(s=>`<i data-s="${esc(s)}" style="flex:${sc[s]}"></i>`).join('')}</div>
+ ${S.map(s=>{const L=H.filter(h=>h.status===s).sort((a,b)=>N(a.no)-N(b.no)),y=L.reduce((a,h)=>a+(s==='入居中'?N(h.rent):N(h.ask)),0);return `<h3 data-s="${esc(s)}"><i class="dot"></i>${esc(s)} ${L.length}件${y&&['入居中','募集中','募集予定'].includes(s)?`<small>${s==='入居中'?'賃料':'募集賃料'} 合計 月${yen(y)}円</small>`:''}</h3><div class="tiles">${L.map(h=>`<button class="tile" data-s="${esc(s)}" data-h="${esc(h.id)}" title="${esc('F'+h.no+' '+h.name+'　'+(h.addr||''))}"><b>F${esc(h.no)}</b><span>${esc(nmS(h.name))}</span><small>${esc(tileT(h))}</small></button>`).join('')}</div>`}).join('')}</div>
+ <div style="height:22px"></div>${vTodo()}${LS.length?`<h2>募集の掲載（SUUMO・ジモティー）</h2><div class="panel"><ul class="todo">${LS.map(x=>`<li class="hrow"><span>${x.no!=null?'F'+esc(x.no)+' '+esc(x.name):esc(bn(x))} ${x.status?`<span class="pill p-${esc(x.status)}">${esc(x.status)}</span>`:''}${x.ask&&x.status!=='入居中'?` 募集 月${yen(x.ask)}円`:''}</span><span class="hact">${adl(x)}</span></li>`).join('')}</ul></div>`:''}`}
+
+/* 銀行提出用：A4横で印刷・PDFにする書類。再建築・鍵・入居者名・備考・社内メモは出さない */
+const evB=b=>N(b.land)+N(b.bldg);
+let bkRoll=true;
+const bkMiss=()=>{const O=H.filter(OWN),f=h=>'F'+h.no+' '+h.name,L=[];const add=(t,a)=>{if(a.length)L.push([t,a])};
+ add('取得価額がない',[...O.filter(h=>h.price==null).map(f),...BL.filter(b=>b.price==null).map(bn)]);
+ add('取得日がない',[...O.filter(h=>!h.date).map(f),...BL.filter(b=>!b.date).map(bn)]);
+ add('固定資産税評価額がない',[...O.filter(h=>!N(h.land)&&!N(h.bldg)).map(f),...BL.filter(b=>!evB(b)).map(bn)]);
+ add('固都税（年）がない',[...O.filter(h=>h.tax==null).map(f),...BL.filter(b=>b.tax==null).map(bn)]);
+ add('入居中なのに賃料がない',O.filter(h=>h.status==='入居中'&&h.rent==null).map(f));
+ add('募集中・募集予定なのに募集賃料がない',O.filter(h=>['募集中','募集予定'].includes(h.status)&&h.ask==null).map(f));
+ add('築年月がない（建物）',[...O.filter(h=>!/土地/.test(h.kind||'')&&!((h.sm||{}).built)).map(f),...BL.filter(b=>!b.built).map(bn)]);
+ add('土地・建物の面積がない',O.filter(h=>h.landArea==null||(!/土地/.test(h.kind||'')&&h.bldgArea==null)).map(f));
+ add('借入の情報がない（一棟）',BL.filter(b=>!b.bank||b.bal==null).map(bn));return L};
+function vBank(){const O=H.filter(OWN).slice().sort((a,b)=>N(a.no)-N(b.no)),t=tot(),oc=occAll(),M=bkMiss();const y=v=>v==null||v===''?'－':yen(v);
+ const row=(l,hs,bs)=>{const a=hs.map(hc),b=bs.map(bc),z=(L,k)=>L.reduce((x,o)=>x+N(o[k]),0);return{l,n:hs.length+bs.length,acq:z(a,'total')+z(bs,'price'),ev:z(a,'ev')+bs.reduce((x,o)=>x+evB(o),0),tax:z(hs,'tax')+z(bs,'tax'),m:z(a,'m')+z(b,'m'),y:z(a,'y')+z(b,'y'),fy:z(a,'fy')+z(b,'fy'),bal:z(bs,'bal'),py:z(b,'py')}};
+ const co=x=>KO(x)!=='個人',ind=[...O,...BL].filter(x=>!co(x)).length;
+ const R=[row('一棟物件',[],BL.filter(co)),row('戸建・土地等',O.filter(co),[])];if(ind)R.push(row('個人名義',O.filter(h=>!co(h)),BL.filter(b=>!co(b))));const A=row('合計',O,BL);
+ const tr=(o,c)=>`<tr class="${c||''}"><td>${esc(o.l)}</td>${['n','acq','ev','tax','m','y','fy','bal','py'].map(k=>`<td class="num">${k==='n'?o.n+'件':yen(o[k])}</td>`).join('')}</tr>`;
+ const noAsk=O.filter(h=>h.status!=='入居中'&&h.ask==null).length;
+ return `<div class="np"><div class="tools"><button class="btn pri" id="bkPrint">印刷・PDFにする（A4横）</button><button class="btn" id="bkXls">Excelで出す</button><label class="chip" style="display:inline-flex;align-items:center;gap:7px"><input type="checkbox" id="bkRoll" ${bkRoll?'checked':''}>部屋別の賃料明細も付ける</label></div>
+ <p class="lbl">再建築・鍵の場所・入居者名・備考・やることは、この書類には出ません。PDFにするときは、印刷画面の送信先で「PDFに保存」を選びます。</p>
+ ${M.length?`<details class="msg"><summary style="cursor:pointer"><b>提出する前の確認：未入力 ${M.length}種類</b>（この枠は印刷されません）</summary><ul class="todo">${M.map(([l,a])=>`<li><b>${esc(l)}：${a.length}件</b>　<span class="lbl">${a.map(esc).join('、')}</span></li>`).join('')}</ul></details>`:'<div class="msg">未入力の項目はありません。</div>'}</div>
+ <article class="bank"><header><h1>保有不動産一覧表</h1><p><b style="font-size:14px">株式会社HM WORLD</b><br>${jf.format(new Date())}現在　（単位：円）</p></header>
+ <div class="bk"><div><span>保有物件</span><b>${A.n}件</b></div><div><span>取得総額</span><b>${yen(A.acq)}</b></div><div><span>年間収入（現況）</span><b>${yen(A.y)}</b></div><div><span>借入残高</span><b>${yen(A.bal)}</b></div><div><span>入居率（${oc.o}／${oc.u}戸）</span><b>${pct(oc.u?oc.o/oc.u:null)}</b></div><div><span>返済比率（年間返済÷年間収入）</span><b>${pct(A.y?A.py/A.y:null)}</b></div></div>
+ <h2>1．総括</h2><div class="scroll"><table><thead><tr><th>区分</th><th>物件数</th><th>取得総額</th><th>固定資産税評価額</th><th>固都税（年）</th><th>月額収入（現況）</th><th>年間収入（現況）</th><th>年間収入（満室想定）</th><th>借入残高</th><th>年間返済額</th></tr></thead><tbody>${R.map(o=>tr(o)).join('')}${tr(A,'sum')}</tbody></table></div>
+ <h2>2．一棟物件</h2><div class="scroll"><table><thead><tr><th>No</th><th>物件名</th><th>所在地</th><th>構造</th><th>築年月</th><th>取得日</th><th>取得価額</th><th>評価額</th><th>入居</th><th>入居率</th><th>月額収入</th><th>年間収入</th><th>満室想定（年）</th><th>表面利回り</th></tr></thead><tbody>
+ ${BL.map(b=>{const c=bc(b);return `<tr><td>${esc(bLet()[b.id]||'')}</td><td>${esc(b.name)}</td><td>${esc(b.addr||'')}</td><td>${esc(b.struct||'－')}</td><td class="nw">${esc(b.built||'－')}</td><td class="nw">${wa(b.date)}</td><td class="num">${y(b.price)}</td><td class="num">${evB(b)?yen(evB(b)):'－'}</td><td class="num">${c.occ}/${c.u}戸</td><td class="num">${pct(c.rate)}</td><td class="num">${yen(c.m)}</td><td class="num">${yen(c.y)}</td><td class="num">${yen(c.fy)}</td><td class="num">${pct(c.yl)}</td></tr>`}).join('')}</tbody></table></div>
+ <h2>3．借入の状況</h2><div class="scroll"><table><thead><tr><th>物件名</th><th>借入先</th><th>借入日</th><th>当初借入額</th><th>金利（年）</th><th>期間・期限</th><th>毎月返済額</th><th>年間返済額</th><th>借入残高</th><th>残高の時点</th></tr></thead><tbody>
+ ${BL.filter(b=>b.bank||b.loan).map(b=>`<tr><td>${esc(b.name)}</td><td>${esc(b.bank||'－')}</td><td class="nw">${wa(b.ldate)}</td><td class="num">${y(b.loan)}</td><td class="num">${b.rate!=null?Number(b.rate).toFixed(2)+'%':'－'}</td><td>${esc(b.term||'－')}</td><td class="num">${y(b.pay)}</td><td class="num">${b.pay?yen(b.pay*12):'－'}</td><td class="num">${y(b.bal)}</td><td>${esc(b.baldate||'－')}</td></tr>`).join('')}
+ <tr class="sum"><td colspan="3">合計</td><td class="num">${yen(BL.reduce((a,b)=>a+N(b.loan),0))}</td><td></td><td></td><td class="num">${yen(A.py/12)}</td><td class="num">${yen(A.py)}</td><td class="num">${yen(A.bal)}</td><td></td></tr></tbody></table></div>
+ <h2 class="pb">4．戸建・土地等</h2><div class="scroll"><table><thead><tr><th>No</th><th>物件名</th><th>所在地</th><th>種別</th><th>構造</th><th>取得日</th><th>取得総額</th><th>評価額</th><th>固都税（年）</th><th>現況</th><th>月額賃料</th><th>募集賃料</th></tr></thead><tbody>
+ ${O.map(h=>{const c=hc(h);return `<tr data-s="${esc(h.status)}"><td>F${esc(h.no)}</td><td>${esc(h.name)}</td><td>${esc(h.addr||'')}</td><td class="nw">${esc(h.kind||'－')}</td><td>${esc(h.struct||'－')}</td><td class="nw">${wa(h.date)}</td><td class="num">${c.total?yen(c.total):'－'}</td><td class="num">${c.ev?yen(c.ev):'－'}</td><td class="num">${y(h.tax)}</td><td><span class="pill p-${esc(h.status)}">${esc(h.status)}</span></td><td class="num">${h.status==='入居中'?y(h.rent):'－'}</td><td class="num">${h.status!=='入居中'?y(h.ask):'－'}</td></tr>`}).join('')}
+ <tr class="sum"><td colspan="6">合計 ${O.length}件</td><td class="num">${yen(t.hs.reduce((a,o)=>a+o.total,0))}</td><td class="num">${yen(t.ev)}</td><td class="num">${yen(O.reduce((a,h)=>a+N(h.tax),0))}</td><td></td><td class="num">${yen(t.hs.reduce((a,o)=>a+o.m,0))}</td><td class="num">${yen(O.reduce((a,h)=>a+(h.status!=='入居中'?N(h.ask):0),0))}</td></tr></tbody></table></div>
+ <ul class="nt"><li>取得総額は、売買代金に固都税清算金などの支払額と取得諸費用を加えた額です。一棟物件は取得価額です。</li><li>満室想定は、入居中の賃料に空いている部屋・物件の募集賃料を加えた額です。${noAsk?`募集賃料を登録していない ${noAsk}件は含みません。`:''}</li><li>入居率は、一棟物件の部屋と、貸し出す戸建・アパート（入居中・募集中・募集予定・リフォーム中）で計算しています。</li><li>「－」は、該当がないか、未登録の項目です。</li></ul>
+ ${bkRoll&&BL.length?`<h2 class="pb">5．一棟物件の部屋別賃料</h2>${BL.map(b=>{const c=bc(b),Z=b.other||[];return `<h3>${esc(bn(b))}（${c.occ}/${c.u}戸 入居）</h3><div class="scroll"><table><thead><tr><th>号室</th><th>間取り</th><th>面積㎡</th><th>入居状況</th><th>契約開始日</th><th>賃料</th><th>共益費</th><th>月額合計</th><th>募集賃料</th></tr></thead><tbody>${(b.rooms||[]).map(r=>{const o=r.status==='入居中';return `<tr data-s="${esc(r.status||'')}"><td>${esc(r.room||'－')}</td><td>${esc(r.lay||'－')}</td><td class="num">${esc(r.area??'－')}</td><td><span class="pill p-${esc(r.status)}">${esc(r.status||'－')}</span></td><td class="nw">${wa(r.start)}</td><td class="num">${o?y(r.rent):'－'}</td><td class="num">${o?y(r.cam):'－'}</td><td class="num">${o?yen(N(r.rent)+N(r.cam)):'－'}</td><td class="num">${o?'－':y(r.ask)}</td></tr>`}).join('')}${Z.map(o=>`<tr><td colspan="3">${esc(o.name||'その他収入')}</td><td>${esc(o.status||'')}</td><td></td><td></td><td></td><td class="num">${o.status==='稼働中'?y(o.amt):'－'}</td><td class="num">${o.status==='稼働中'?'－':y(o.full)}</td></tr>`).join('')}<tr class="sum"><td colspan="7">月額収入（現況）合計</td><td class="num">${yen(c.m)}</td><td></td></tr></tbody></table></div>`}).join('')}`:''}
+ </article>`}
+function bindBank(){$('#bkXls').onclick=()=>exp(false);$('#bkRoll').onchange=e=>{bkRoll=e.target.checked;render()};
+ $('#bkPrint').onclick=()=>{const o=document.title;document.title='HM_WORLD_保有不動産一覧表_'+today().replace(/-/g,'');addEventListener('afterprint',()=>{document.title=o},{once:true});window.print()}}
 
 function vHouses(){let list=H.filter(h=>(!fst||h.status===fst)&&(!q||(h.name+h.addr+'No.'+h.no+'F'+h.no).includes(q))&&(!fcity||city(h.addr)===fcity)&&(!freb||(h.rebuild||'未入力')===freb)&&(!fkind||h.kind===fkind));
  const SK={no:(a,b)=>N(a.no)-N(b.no),city:(a,b)=>city(a.addr).localeCompare(city(b.addr),'ja')||N(a.no)-N(b.no),yield:(a,b)=>(yl(b,hc(b))||-1)-(yl(a,hc(a))||-1),ask:(a,b)=>N(b.status==='入居中'?b.rent:b.ask)-N(a.status==='入居中'?a.rent:a.ask),date:(a,b)=>(b.date||'').localeCompare(a.date||''),price:(a,b)=>hc(b).total-hc(a).total};
@@ -437,31 +534,31 @@ function vHouses(){let list=H.filter(h=>(!fst||h.status===fst)&&(!q||(h.name+h.a
  const cities=[...new Set(H.map(h=>city(h.addr)))].sort((a,b)=>a.localeCompare(b,'ja')),rebs=[...new Set(H.map(h=>h.rebuild||'未入力'))],kinds=[...new Set(H.map(h=>h.kind).filter(Boolean))];
  const opt=(v,arr,all)=>`<option value="">${all}</option>`+arr.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
  return `<div class="tools"><input type="search" id="q" placeholder="物件名・住所・Noで検索" value="${esc(q)}" aria-label="検索">
- <button class="chip" data-st="" aria-pressed="${!fst}">すべて</button>${ST.map(s=>`<button class="chip" data-st="${esc(s)}" aria-pressed="${fst===s}">${esc(s)}</button>`).join('')}
+ <button class="chip" data-st="" aria-pressed="${!fst}">すべて</button>${stChips()}
  <button class="btn" data-go="sheet">📊 表で見る・直す</button><button class="btn pri" id="addH">＋ 物件を追加</button></div>
  <div class="tools sel"><label>並べ替え<select id="sortK">${[['no','No順'],['city','市区町村順'],['yield','利回りが高い順'],['ask','賃料が高い順'],['price','取得総額が高い順'],['date','取得日が新しい順']].map(([k,l])=>`<option value="${k}" ${k===sortK?'selected':''}>${l}</option>`).join('')}</select></label>
  <label>市区町村<select id="fcity">${opt(fcity,cities,'すべて')}</select></label><label>再建築<select id="freb">${opt(freb,rebs,'すべて')}</select></label><label>種別<select id="fkind">${opt(fkind,kinds,'すべて')}</select></label>
  ${(fcity||freb||fkind||sortK!=='no')?'<button class="btn sm" id="fclr">条件をクリア</button>':''}</div>
- <div class="hcards">${list.map((h,i)=>{const c=hs[i],y=yl(h,c);return `<div class="panel hc" data-h="${esc(h.id)}"><div class="hrow"><b>F${esc(h.no)} ${esc(h.name)}</b><span class="pill p-${esc(h.status)}">${esc(h.status)}</span></div>
- <div class="lbl">${esc(h.addr||'')}</div><div class="mini"><div><span class="lbl">${h.status==='入居中'?'月額賃料':'募集賃料'}</span><b>${yen(h.status==='入居中'?h.rent:h.ask)}円</b>${h.status==='入居中'&&h.moveIn?`<span class="lbl" style="display:block">${wa(h.moveIn)}入居</span>`:''}</div><div><span class="lbl">取得総額</span><b>${yen(c.total)}円</b></div><div><span class="lbl">利回り（満室想定）</span><b>${y!=null&&y<10?pct(y):'－'}</b></div><div><span class="lbl">再建築</span><b>${esc(h.rebuild||'－')}</b></div></div>
- ${mg(h)}<div class="hact" style="margin-top:10px">${glink(h)}${phl(h)}${adl(h)}${dlink(hUrl(h),'資料')}<button class="btn sm">詳細・編集</button></div></div>`}).join('')||'<p>該当する物件がありません</p>'}</div>
+ <div class="hcards">${list.map((h,i)=>{const c=hs[i],y=yl(h,c);return `<div class="panel hc" data-s="${esc(h.status)}" data-h="${esc(h.id)}"><div class="hrow"><b>F${esc(h.no)} ${esc(h.name)}</b><span class="pill p-${esc(h.status)}">${esc(h.status)}</span></div>
+ <div class="lbl">${esc(h.addr||'')}</div><div class="mini"><div><span class="lbl">${h.status==='入居中'?'月額賃料':'募集賃料'}</span><b>${yen(h.status==='入居中'?h.rent:h.ask)}円</b>${h.status==='入居中'&&h.moveIn?`<span class="lbl" style="display:block">${wa(h.moveIn)}入居</span>`:''}</div><div><span class="lbl">取得総額</span><b>${yen(c.total)}円</b></div><div><span class="lbl">利回り（満室想定）</span><b>${y!=null&&y<10?pct(y):'－'}</b></div><div><span class="lbl">再建築</span><b>${esc(h.rebuild||'－')}</b></div><div><span class="lbl">取得税${h.acqTax!=null?'':'（予想）'}</span><b>${h.acqTax!=null?yen(h.acqTax)+'円':estTax(h)!=null?yen(estTax(h))+'円':'－'}</b></div></div>
+ <div class="lbl">鍵の場所：${esc(h.keyLoc||'未登録')}</div>${mg(h)}<div class="hact" style="margin-top:10px">${glink(h)}${phl(h)}${adl(h)}${dlink(hUrl(h),'資料')}<button class="btn sm">詳細・編集</button></div></div>`}).join('')||'<p>該当する物件がありません</p>'}</div>
  <div class="scroll htable"><table><thead><tr><th>F</th><th>物件名</th><th>現況</th><th class="num">月額賃料</th><th>入居日</th><th class="num">募集賃料</th><th class="num">取得総額</th><th class="num">評価額</th><th class="num">固都税(年)</th><th class="num">リフォーム</th><th>取得日</th><th>地図・資料</th></tr></thead><tbody>
- ${list.map((h,i)=>{const c=hs[i];return `<tr class="click" data-h="${esc(h.id)}"><td>F${esc(h.no)}</td><td>${esc(h.name)}</td><td><span class="pill p-${esc(h.status)}">${esc(h.status)}</span></td><td class="num">${h.status==='入居中'?yen(h.rent):'－'}</td><td class="nw">${h.status==='入居中'&&h.moveIn?wa(h.moveIn):'－'}</td><td class="num">${h.status!=='入居中'?yen(h.ask):'－'}</td><td class="num">${yen(c.total)}</td><td class="num">${c.ev?yen(c.ev):'<span style="color:var(--warn)">未入力</span>'}</td><td class="num">${yen(h.tax)}</td><td class="num">${c.ref?yen(c.ref):'－'}</td><td class="nw">${wa(h.date)}</td><td class="nw">${glink(h,'地図')} ${dlink(hUrl(h),'資料')}</td></tr>`}).join('')||'<tr><td colspan="11">該当する物件がありません</td></tr>'}
+ ${list.map((h,i)=>{const c=hs[i];return `<tr class="click" data-s="${esc(h.status)}" data-h="${esc(h.id)}"><td>F${esc(h.no)}</td><td>${esc(h.name)}</td><td><span class="pill p-${esc(h.status)}">${esc(h.status)}</span></td><td class="num">${h.status==='入居中'?yen(h.rent):'－'}</td><td class="nw">${h.status==='入居中'&&h.moveIn?wa(h.moveIn):'－'}</td><td class="num">${h.status!=='入居中'?yen(h.ask):'－'}</td><td class="num">${yen(c.total)}</td><td class="num">${c.ev?yen(c.ev):'<span style="color:var(--warn)">未入力</span>'}</td><td class="num">${yen(h.tax)}</td><td class="num">${c.ref?yen(c.ref):'－'}</td><td class="nw">${wa(h.date)}</td><td class="nw">${glink(h,'地図')} ${dlink(hUrl(h),'資料')}</td></tr>`}).join('')||'<tr><td colspan="11">該当する物件がありません</td></tr>'}
  </tbody><tfoot><tr><td></td><td>${list.length}件</td><td></td><td class="num">${yen(sum('m'))}</td><td></td><td></td><td class="num">${yen(sum('total'))}</td><td class="num">${yen(sum('ev'))}</td><td class="num">${yen(list.reduce((a,h)=>a+N(h.tax),0))}</td><td class="num">${yen(sum('ref'))}</td><td></td><td></td></tr></tfoot></table></div>
  <p class="lbl">行をタップすると詳細の確認・編集ができます。物件価格は売買代金＋固都税清算金等の支払額です。</p>`}
 
 /* 一覧表：全物件をスプレッドシートのように表示し、マスで直接直す。列は [項目, 見出し, 種類, 組]（n=数字 d=日付 s=選択 m=管理会社 c=計算） */
 let shG='';const shBusy=()=>{const a=document.activeElement;return !!(a&&a.closest&&a.closest('#shw')&&a.classList.contains('cell'))};let shLate=false;
 const SHG=['入居・賃料','金額・評価','接道・再建築','契約・保険'];
-const SHC=[['status','現況','s',0],['kind','種別','t',0],['addr','所在地','t',0,240],['rent','月額賃料','n',0],['moveIn','入居日','d',0],['ask','募集賃料','n',0],['mgmt','管理会社','m',0],
- ['date','取得日','d',1],['price','物件価格','n',1],['fees','取得諸費用','n',1],['_total','取得総額','c',1],['land','評価額 土地','n',1],['bldg','評価額 建物','n',1],['tax','固都税（年）','n',1],['_ref','リフォーム','c',1],['_yl','満室利回り','c',1],['landArea','土地㎡','n',1],['bldgArea','建物㎡','n',1],['struct','構造','t',1],
+const SHC=[['status','現況','s',0],['kind','種別','t',0],['addr','所在地','t',0,240],['keyLoc','鍵の場所','t',0,200],['rent','月額賃料','n',0],['moveIn','入居日','d',0],['ask','募集賃料','n',0],['mgmt','管理会社','m',0],
+ ['date','取得日','d',1],['price','物件価格','n',1],['fees','取得諸費用','n',1],['_total','取得総額','c',1],['land','評価額 土地','n',1],['bldg','評価額 建物','n',1],['tax','固都税（年）','n',1],['_acq','取得税（予＝予想）','c',1],['_ref','リフォーム','c',1],['_yl','満室利回り','c',1],['landArea','土地㎡','n',1],['bldgArea','建物㎡','n',1],['struct','構造','t',1],
  ['chiban','地番','t',2,160],['road','道路種別','t',2,140],['roadDir','接道方向・公道/私道','t',2,150],['width','幅員','t',2],['frontage','接道長さ','t',2],['setback','セットバック','t',2],['rebuild','再建築','t',2],['rebuildNote','根拠・注意点','t',2,320],
  ['tenant','入居者名','t',3,130],['cStart','契約開始','d',3],['cEnd','契約満了','d',3],['renewFee','更新料','n',3],['insCo','火災保険会社','t',3,130],['insEnd','保険満期','d',3],['insPrem','保険料（年）','n',3],['note','備考','t',3,320]];
-const SHB=[['addr','所在地','t',0,240],['struct','構造','t',0],['built','築年月','t',0],['units','総戸数','n',0],['mgmt','管理会社','m',0],['_m','月収入','c',0],['date','取得日','d',0],['price','取得価額','n',0],['tax','固都税（年）','n',0],['bank','借入先','t',0],['loan','当初借入額','n',0],['rate','金利（年%）','n',0],['pay','毎月返済額','n',0],['bal','借入残高','n',0],['insCo','火災保険会社','t',0],['insEnd','保険満期','d',0],['insPrem','保険料（年）','n',0],['note','備考','t',0,320]];
-const shCalc=(x,k)=>{if(k==='_m')return yen(bc(x).m);const c=hc(x);if(k==='_total')return yen(c.total);if(k==='_ref')return c.ref?yen(c.ref):'－';const y=yl(x,c);return y!=null&&y<10?pct(y):'－'};
+const SHB=[['addr','所在地','t',0,240],['struct','構造','t',0],['built','築年月','t',0],['units','総戸数','n',0],['mgmt','管理会社','m',0],['_m','月収入','c',0],['date','取得日','d',0],['price','取得価額','n',0],['tax','固都税（年）','n',0],['_acq','取得税（予＝予想）','c',0],['keyLoc','鍵の場所','t',0],['bank','借入先','t',0],['loan','当初借入額','n',0],['rate','金利（年%）','n',0],['pay','毎月返済額','n',0],['bal','借入残高','n',0],['insCo','火災保険会社','t',0],['insEnd','保険満期','d',0],['insPrem','保険料（年）','n',0],['note','備考','t',0,320]];
+const shCalc=(x,k)=>{if(k==='_m')return yen(bc(x).m);if(k==='_acq'){const e=estTax(x);return x.acqTax!=null?yen(x.acqTax):e!=null?'予 '+yen(e):'－'}const c=hc(x);if(k==='_total')return yen(c.total);if(k==='_ref')return c.ref?yen(c.ref):'－';const y=yl(x,c);return y!=null&&y<10?pct(y):'－'};
 const shFmt=v=>v==null||v===''?'':typeof v==='number'?v.toLocaleString('ja-JP',{maximumFractionDigits:10}):String(v);
 const shLong=c=>c[2]==='t';/* 一覧表の列の幅（字の大きさ13pxのとき） */
-const shWd={kind:40,addr:130,mgmt:88,struct:68,chiban:72,road:104,roadDir:80,width:62,frontage:58,setback:62,rebuild:54,rebuildNote:155,tenant:74,insCo:90,note:155,bank:120,built:76};
+const shWd={kind:40,addr:130,keyLoc:130,mgmt:88,struct:68,chiban:72,road:104,roadDir:80,width:62,frontage:58,setback:62,rebuild:54,rebuildNote:155,tenant:74,insCo:90,note:155,bank:120,built:76};
 /* 数字の列は、いちばん長い数字が切れない幅にする */
 const shCv=document.createElement('canvas').getContext('2d');const shW=(L,c)=>{if(c[0]==='status')return Math.max(50,...L.map(x=>String(x.status||'').length*15.2+15))|0;if(shWd[c[0]])return shWd[c[0]];if(c[2]==='d')return 98;shCv.font='13px '+getComputedStyle(document.body).fontFamily;return Math.ceil(Math.max(34,...L.map(x=>shCv.measureText(c[2]==='c'?shCalc(x,c[0]):shFmt(x[c[0]])).width)))+19};
 const shIn=(x,c,who)=>{const [k,l,t]=c;const at=`class="cell${t==='n'?' n':''}${t==='d'&&!x[k]?' emp':''}" data-sh="${k}" data-ty="${t}" aria-label="${esc(who+' '+l)}" title="${esc(shFmt(x[k]))}"${canWrite?'':' disabled'}`;
@@ -470,12 +567,12 @@ const shIn=(x,c,who)=>{const [k,l,t]=c;const at=`class="cell${t==='n'?' n':''}${
  if(shLong(c)||k==='name')return `<textarea ${at} rows="1">${esc(shFmt(x[k]))}</textarea>`;
  return `<input ${at} type="${t==='d'?'date':'text'}"${t==='n'?' inputmode="decimal"':''} value="${esc(shFmt(x[k]))}">`};
 const SHS=['rent','ask','price','fees','land','bldg','tax','insPrem','loan','pay','bal'];
-const shSum=(L,k)=>SHS.includes(k)?L.reduce((a,x)=>a+(k==='rent'&&x.status!=='入居中'||k==='ask'&&x.status==='入居中'?0:N(x[k])),0):k==='_total'||k==='_ref'?L.reduce((a,x)=>a+hc(x)[k.slice(1)],0):k==='_m'?L.reduce((a,x)=>a+bc(x).m,0):null;
+const shSum=(L,k)=>SHS.includes(k)?L.reduce((a,x)=>a+(k==='rent'&&x.status!=='入居中'||k==='ask'&&x.status==='入居中'?0:N(x[k])),0):k==='_total'||k==='_ref'?L.reduce((a,x)=>a+hc(x)[k.slice(1)],0):k==='_m'?L.reduce((a,x)=>a+bc(x).m,0):k==='_acq'?L.reduce((a,x)=>a+(x.acqTax!=null?N(x.acqTax):estTax(x)||0),0):null;
 const shFoot=(L,C)=>`<b>合計 ${L.length}件</b>`+C.map(c=>{const v=shSum(L,c[0]);return v==null?'':`<div><span>${esc(c[1])}</span> <b>${yen(v)}</b></div>`}).join('');
 const shList=()=>H.filter(h=>(!fst||h.status===fst)&&(!q||(h.name+h.addr+'No.'+h.no+'F'+h.no).includes(q))).sort((a,b)=>N(a.no)-N(b.no));
 const shNo=(x,b)=>b?(bLet()[x.id]||'－'):'F'+x.no;const shNm=['name','物件名','t',0];
 const shTable=(L,C,b)=>{const W=[40,118,...C.map(c=>shW(L,c))];const g=i=>i&&C[i][3]!==C[i-1][3]?' g0':'';return `<table class="sh" data-w="${W.reduce((a,v)=>a+v,0)}"><colgroup>${W.map(v=>`<col style="width:${v}px">`).join('')}</colgroup><thead><tr><th class="c0">F</th><th class="c1">物件名</th>${C.map((c,i)=>`<th class="${g(i)}">${esc(c[1])}</th>`).join('')}</tr></thead><tbody>
- ${L.map(x=>{const no=shNo(x,b);return `<tr data-sr="${esc(x.id)}"><td class="c0"><button class="go" title="詳細を開く">${esc(no)}</button></td><td class="c1">${shIn(x,shNm,no)}</td>${C.map((c,i)=>c[2]==='c'?`<td class="num${g(i)}" data-calc="${c[0]}">${shCalc(x,c[0])}</td>`:`<td class="${g(i)}">${shIn(x,c,no)}</td>`).join('')}</tr>`}).join('')||`<tr><td colspan="${C.length+2}">該当する物件がありません</td></tr>`}</tbody></table>`};
+ ${L.map(x=>{const no=shNo(x,b);return `<tr data-sr="${esc(x.id)}"${x.status?` data-s="${esc(x.status)}"`:''}><td class="c0"><button class="go" title="詳細を開く">${esc(no)}</button></td><td class="c1">${shIn(x,shNm,no)}</td>${C.map((c,i)=>c[2]==='c'?`<td class="num${g(i)}" data-calc="${c[0]}">${shCalc(x,c[0])}</td>`:`<td class="${c[0]==='status'?'st':''}${g(i)}">${shIn(x,c,no)}</td>`).join('')}</tr>`}).join('')||`<tr><td colspan="${C.length+2}">該当する物件がありません</td></tr>`}</tbody></table>`};
 /* 「すべての項目」では、全物件で未入力の列をたたむ（ボタンで出せる） */
 let shAll=false,shBig=false;try{shBig=localStorage.getItem('shBig')==='1'}catch(e){}
 const shEmpty=()=>shG?[]:SHC.filter(c=>!H.some(h=>c[0]==='_ref'?hc(h).ref:c[2]==='c'||(h[c[0]]!=null&&h[c[0]]!=='')));
@@ -489,7 +586,7 @@ const shGrow=E=>{if(CSS.supports('field-sizing','content'))return;E.forEach(e=>e
 function vSheet(){const b=shG==='b',L=b?BL:shList(),C=shCols(),E=shEmpty();
  const gs=[['','すべての項目'],...SHG.map((g,i)=>[String(i),g]),['b','一棟物件']];
  return `<div class="tools">${gs.map(([k,l])=>`<button class="chip" data-shg="${k}" aria-pressed="${shG===k}">${l}</button>`).join('')}<button class="chip" id="shZ" aria-pressed="${shBig}">${shBig?'横全体を見る':'字を大きくする'}</button>${E.length?`<button class="chip" id="shE" aria-pressed="${shAll}">${shAll?'未入力の列をたたむ':`未入力の列も出す（${E.length}）`}</button>`:''}</div>
- ${b?'':`<div class="tools"><input type="search" id="q" placeholder="物件名・住所・Noで検索" value="${esc(q)}" aria-label="検索"><button class="chip" data-st="" aria-pressed="${!fst}">すべて</button>${ST.map(s=>`<button class="chip" data-st="${esc(s)}" aria-pressed="${fst===s}">${esc(s)}</button>`).join('')}</div>`}
+ ${b?'':`<div class="tools"><input type="search" id="q" placeholder="物件名・住所・Noで検索" value="${esc(q)}" aria-label="検索"><button class="chip" data-st="" aria-pressed="${!fst}">すべて</button>${stChips()}</div>`}
  <div class="shf" id="shf">${shFoot(L,C)}</div>
  <div id="shw">${shTable(L,C,b)}</div>
  <p class="lbl">マスを押して直すと、その場で保存されます。Enter で次の物件の同じマスへ、Esc で元に戻します。左の番号を押すと詳細を開きます。「…」のマスは、押すと全文が出ます。取得総額・リフォーム・利回り・月収入は自動計算です。</p>`}
@@ -497,7 +594,7 @@ function shSave(e){const tr=e.closest('[data-sr]'),b=shG==='b',x=(b?BL:H).find(o
  if(ty==='n'){const t=v.normalize('NFKC'),n=pn(t);if(t&&n==null){toast('数字で入力してください（元に戻しました）');e.value=shFmt(x[k]);return}v=n}else v=v||null;
  if(k==='name'&&!v){toast('物件名は空にできません（元に戻しました）');e.value=x.name||'';return}
  if((x[k]??null)===v){if(ty==='n')e.value=shFmt(v);return}
- x[k]=v;if(ty==='n')e.value=shFmt(v);if(ty==='d')e.classList.toggle('emp',!v);e.title=shFmt(v);if(b)saveB(x);else saveH();
+ x[k]=v;if(k==='status')tr.dataset.s=v;if(ty==='n')e.value=shFmt(v);if(ty==='d')e.classList.toggle('emp',!v);e.title=shFmt(v);if(b)saveB(x);else saveH();
  tr.querySelectorAll('[data-calc]').forEach(c=>c.textContent=shCalc(x,c.dataset.calc));
  $('#shf').innerHTML=shFoot(b?BL:shList(),shCols())}
 function bindSheet(){const w=$('#shw');document.querySelectorAll('[data-shg]').forEach(e=>e.onclick=()=>{shG=e.dataset.shg;render()});shGrow([...w.querySelectorAll('textarea')]);shFit();
@@ -521,8 +618,8 @@ function vB(b){if(!b)return '<div class="msg">物件が見つかりません。<
  <div class="kpi"><span class="lbl">表面利回り 現況／満室</span><b>${pct(c.yl)}／${pct(c.fyl)}</b></div><div class="kpi ${c.dsr>.6?'alert':''}"><span class="lbl">返済比率</span><b>${pct(c.dsr)}</b></div></div></div>
  <div class="panel info">${[['所在地',b.addr],['構造',b.struct],['築年月',b.built],['取得日',wa(b.date)],['取得価額',yen(b.price)+'円'],['固都税(年)',yen(b.tax)+'円'],['借入先',b.bank||'未入力'],['当初借入額',yen(b.loan)+'円'],['金利',b.rate!=null?Number(b.rate).toFixed(3)+'%':'－'],['返済期間',b.term],['毎月返済額',yen(b.pay)+'円'],['借入残高',yen(b.bal)+'円'],['残高時点',b.baldate]].map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v??'－')}</b></div>`).join('')}</div></section>
  ${b.note?`<p class="lbl">${esc(b.note)}</p>`:''}
- <h2>部屋別賃料（その場で編集できます）</h2><div class="scroll"><table><thead><tr><th>号室</th><th>間取り</th><th class="num">面積㎡</th><th>入居状況</th><th>契約開始日</th><th class="num">賃料</th><th class="num">共益費</th><th class="num">月額合計</th><th class="num">募集賃料</th><th>備考</th><th></th></tr></thead><tbody>
- ${R.map((r,i)=>`<tr data-r="${i}"><td>${inp(r.room,'data-k="room"')}</td><td>${inp(r.lay,'data-k="lay"')}</td><td>${inp(r.area,'data-k="area"',1)}</td><td>${sel(r.status,['入居中','契約済','空室','リフォーム中'],'data-k="status"')}</td><td><input class="cell" type="date" data-k="start" value="${esc(r.start||'')}"></td><td>${inp(r.rent,'data-k="rent"',1)}</td><td>${inp(r.cam,'data-k="cam"',1)}</td><td class="num">${r.status==='入居中'?yen(N(r.rent)+N(r.cam)):'－'}</td><td>${inp(r.ask,'data-k="ask"',1)}</td><td>${inp(r.note,'data-k="note"')}</td><td><button class="btn sm del" data-delr="${i}" aria-label="この部屋を削除">削除</button></td></tr>`).join('')}
+ <h2>部屋別賃料（その場で編集できます）</h2><div class="scroll occ"><table><thead><tr><th>号室</th><th>間取り</th><th class="num">面積㎡</th><th>入居状況</th><th>契約開始日</th><th class="num">賃料</th><th class="num">共益費</th><th class="num">月額合計</th><th class="num">募集賃料</th><th>備考</th><th></th></tr></thead><tbody>
+ ${R.map((r,i)=>`<tr data-r="${i}" data-s="${esc(r.status||'')}"><td>${inp(r.room,'data-k="room"')}</td><td>${inp(r.lay,'data-k="lay"')}</td><td>${inp(r.area,'data-k="area"',1)}</td><td>${sel(r.status,['入居中','契約済','空室','リフォーム中'],'data-k="status"')}</td><td><input class="cell" type="date" data-k="start" value="${esc(r.start||'')}"></td><td>${inp(r.rent,'data-k="rent"',1)}</td><td>${inp(r.cam,'data-k="cam"',1)}</td><td class="num">${r.status==='入居中'?yen(N(r.rent)+N(r.cam)):'－'}</td><td>${inp(r.ask,'data-k="ask"',1)}</td><td>${inp(r.note,'data-k="note"')}</td><td><button class="btn sm del" data-delr="${i}" aria-label="この部屋を削除">削除</button></td></tr>`).join('')}
  </tbody><tfoot><tr><td colspan="3"><button class="btn sm" id="addR">＋ 部屋を追加</button></td><td>${c.occ}/${c.u}戸</td><td></td><td colspan="2"></td><td class="num">${yen(c.occR)}</td><td class="num">${yen(R.filter(r=>r.status!=='入居中').reduce((a,r)=>a+N(r.ask),0))}</td><td colspan="2"></td></tr></tfoot></table></div>
  <h2>その他収入（駐車場・看板・太陽光など）</h2><div class="scroll"><table><thead><tr><th>項目</th><th>状況</th><th class="num">月額（現況）</th><th class="num">月額（満室想定）</th><th>備考</th><th></th></tr></thead><tbody>
  ${O.map((o,i)=>`<tr data-o="${i}"><td>${inp(o.name,'data-k="name"')}</td><td>${sel(o.status,['稼働中','契約済','空き'],'data-k="status"')}</td><td>${inp(o.amt,'data-k="amt"',1)}</td><td>${inp(o.full,'data-k="full"',1)}</td><td>${inp(o.note,'data-k="note"')}</td><td><button class="btn sm del" data-delo="${i}">削除</button></td></tr>`).join('')}
@@ -556,13 +653,13 @@ function vMap(){const pts=[...H.map(h=>({x:h,k:'h'})),...BL.map(b=>({x:b,k:'b'})
  const inb=g=>g[0]>=B[0]&&g[0]<=B[1]&&g[1]>=B[2]&&g[1]<=B[3];
  const KK=['小倉','八幡','門司','若松','戸畑'];
  const REF=[['北九州',33.883,130.875],['福岡',33.590,130.401],['久留米',33.319,130.508],['飯塚',33.646,130.691],['直方',33.744,130.729],['行橋',33.729,130.983],['田川',33.639,130.806],['佐賀',33.249,130.299],['大分',33.238,131.613],['佐伯',32.960,131.900],['臼杵',33.126,131.805],['宗像',33.805,130.540],['小倉',33.884,130.882],['八幡',33.862,130.80],['門司',33.945,130.960],['若松',33.905,130.811],['戸畑',33.896,130.829]].filter(r=>mapZ==='kk'?KK.includes(r[0]):!KK.includes(r[0]));
- const col=o=>o.k==='b'||o.x.status==='入居中'?'var(--ink)':o.x.status==='購入予定'?'var(--card)':o.x.status==='募集中'?'var(--acc)':'var(--mut)';
+ const col=o=>o.k==='b'?'var(--ink)':'var(--sc)';
  const vis=pts.filter(o=>inb(o.g));
  return `<div class="panel" style="margin-bottom:12px"><a class="btn" href="${MYMAP}" target="_blank" rel="noopener">Googleマップで全物件を見る（マイマップ）</a><p class="lbl" style="margin:8px 0 0">本物のGoogleマップ上に全物件のピンを色分けで表示します（会社アカウント yano@ でログインして開いてください）。下の図は位置関係の簡易図です。</p></div><div class="tools"><button class="chip" data-z="all" aria-pressed="${mapZ==='all'}">全体</button><button class="chip" data-z="kk" aria-pressed="${mapZ==='kk'}">北九州市を拡大</button>
- <span class="lbl">ピンを押すと物件名と「Googleマップで開く」が出ます。黒＝入居中・一棟、白＝購入予定、青＝募集中、灰＝その他（募集予定・リフォーム中など）</span></div>
+ <span class="lbl">ピンを押すと物件名と「Googleマップで開く」が出ます。</span>${ST.filter(s=>H.some(h=>h.status===s)).map(s=>`<span class="pill p-${esc(s)}">${esc(s)}</span>`).join(' ')} <span class="pill">黒＝一棟物件</span></div>
  <div class="panel" style="padding:8px"><svg class="map" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="保有物件の位置図">
  ${REF.map(r=>`<text x="${X([r[1],r[2]]).toFixed(0)}" y="${Y([r[1],r[2]]).toFixed(0)}" class="ref">${r[0]}</text>`).join('')}
- ${vis.map(o=>{const x=X(o.g),y=Y(o.g),id=(o.k==='b'?'b:':'h:')+o.x.id;return `<g class="pin" data-pin="${esc(id)}" tabindex="0"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${o.k==='b'?11:8}" fill="${col(o)}" stroke="var(--ink)" stroke-width="2"${o.x.status==='購入予定'?' stroke-dasharray="3 2"':''}/>${mapZ==='kk'?`<text x="${(x+11).toFixed(0)}" y="${(y+5).toFixed(0)}" class="pl">${o.k==='b'?esc(bn(o.x).split(' ')[0]):'F'+esc(o.x.no)}</text>`:''}</g>`}).join('')}
+ ${vis.map(o=>{const x=X(o.g),y=Y(o.g),id=(o.k==='b'?'b:':'h:')+o.x.id;return `<g class="pin" data-s="${esc(o.x.status||'')}" data-pin="${esc(id)}" tabindex="0"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${o.k==='b'?11:8}" fill="${col(o)}" stroke="var(--ink)" stroke-width="2"${o.x.status==='購入予定'?' stroke-dasharray="3 2"':''}/>${mapZ==='kk'?`<text x="${(x+11).toFixed(0)}" y="${(y+5).toFixed(0)}" class="pl">${o.k==='b'?esc(bn(o.x).split(' ')[0]):'F'+esc(o.x.no)}</text>`:''}</g>`}).join('')}
  </svg></div><div id="pinInfo" class="panel" style="margin-top:12px">${pinHtml()}</div>
  <h2>市区町村別</h2><div class="cards">${[...new Set(pts.map(o=>city(o.x.addr)))].sort((a,b)=>a.localeCompare(b,'ja')).map(c=>`<div class="panel"><b>${esc(c)}</b><ul class="todo">${pts.filter(o=>city(o.x.addr)===c).map(o=>`<li>${o.k==='b'?esc(bn(o.x)):'F'+esc(o.x.no)+' '+esc(o.x.name)} ${glink(o.x,'地図')}</li>`).join('')}</ul></div>`).join('')}</div>`}
 function pinHtml(){if(!pinSel)return '<span class="lbl">地図上のピンを選んでください。</span>';const [k,id]=pinSel.split(':');const x=k==='b'?BL.find(b=>b.id===id):H.find(h=>h.id===id);if(!x)return '';
@@ -653,14 +750,14 @@ const smBox=h=>{const s=h.sm||{};return `<fieldset><legend>SUUMO入稿（管理�
  ${sf('駐車場','park',s.park,SMO.park)}${sf('駐車場の補足（台数・近隣の月額と距離）','parkNote',s.parkNote,{ph:'例：3台／5,564円（286m）'})}
  ${sf('上水道','water',s.water,SMO.water)}${sf('下水','sewer',s.sewer,SMO.sewer)}${sf('ガス','gas',s.gas,SMO.gas)}
  ${sf('その他初期費用（例：鍵交換1.65万円(税込)）','initCost',s.initCost,'area',1)}${sf('その他設備（例：エアコン1基、モニター付インターホン）','equip',s.equip,'area',1)}${sf('その他引継ぎ事項（管理会社へ）','memo',s.memo,'area',1)}</div></fieldset>`};
-const NK=['scrivener','regTax','acqTax','no','units','rent','ask','price','fees','land','bldg','tax','fude','landArea','bldgArea','loan','pay','bal','rate'];
+const NK=['scrivener','regTax','acqTax','acqEst','no','units','rent','ask','price','fees','land','landFull','bldg','tax','fude','landArea','bldgArea','loan','pay','bal','rate'];
 /* 新しい戸建・土地の F 番号：戸建・土地の続き番号（一棟物件は A・B・C で別。現場管理では FA・FB・FC） */ const nextNo=()=>Math.max(0,...H.map(x=>N(x.no)))+1; function openH(id){const isNew=!id;const h=isNew?{id:'h'+Date.now(),no:nextNo(),status:'リフォーム中',kind:'戸建',reform:[]}:JSON.parse(JSON.stringify(H.find(x=>x.id===id)));
  h.reform=h.reform||[];
  const d=$('#dlg');const draw=()=>{d.innerHTML=`<div class="hrow"><h3>${isNew?'物件を追加':'F'+esc(h.no)+' '+esc(h.name)}</h3><span class="hact">${glink(h,'Googleマップで見る')}${phl(h)}${adl(h)}${dlink(hUrl(h),'Googleドライブのフォルダを開く')}</span></div>
- <fieldset><legend>基本</legend><div class="fg">${fld('F番号（現場管理のF○と同じ）','no',h.no,'n')}${fld('物件名','name',h.name)}${fld('所在地','addr',h.addr,'text',1)}${fld('種別','kind',h.kind)}${fld('構造','struct',h.struct)}${fld('戸数','units',h.units,'n')}${fld('現況','status',h.status,'status')}${fld('月額賃料（入居中）','rent',h.rent,'n')}${fld('入居日','moveIn',h.moveIn,'date')}${fld('管理会社','mgmt',h.mgmt,'mgmt')}${fld('SUUMOの掲載URL','suumo',h.suumo,'text',1)}${fld('ジモティーの掲載URL','jimoty',h.jimoty,'text',1)}${fld('募集賃料（月額）','ask',h.ask,'n')}${fld('取得日','date',h.date,'date')}${fld('GoogleドライブのフォルダURL（空欄なら会社の共有ドライブの物件フォルダを開きます）','driveUrl',h.driveUrl,'text',1)}</div></fieldset>
+ <fieldset><legend>基本</legend><div class="fg">${fld('F番号（現場管理のF○と同じ）','no',h.no,'n')}${fld('物件名','name',h.name)}${fld('所在地','addr',h.addr,'text',1)}${fld('種別','kind',h.kind)}${fld('構造','struct',h.struct)}${fld('戸数','units',h.units,'n')}${fld('現況','status',h.status,'status')}${fld('月額賃料（入居中）','rent',h.rent,'n')}${fld('入居日','moveIn',h.moveIn,'date')}${fld('鍵の場所（暗証番号は書かない。番号は現場管理アプリへ）','keyLoc',h.keyLoc,'text',1)}${fld('管理会社','mgmt',h.mgmt,'mgmt')}${fld('SUUMOの掲載URL','suumo',h.suumo,'text',1)}${fld('ジモティーの掲載URL','jimoty',h.jimoty,'text',1)}${fld('募集賃料（月額）','ask',h.ask,'n')}${fld('取得日','date',h.date,'date')}${fld('GoogleドライブのフォルダURL（空欄なら会社の共有ドライブの物件フォルダを開きます）','driveUrl',h.driveUrl,'text',1)}</div></fieldset>
  ${smBox(h)}
- <fieldset><legend>金額・評価・税</legend><div class="fg">${fld('物件価格（清算金含む）','price',h.price,'n')}${fld('取得諸費用','fees',h.fees,'n')}${fld('評価額 土地','land',h.land,'n')}${fld('評価額 建物','bldg',h.bldg,'n')}${fld('固定資産税等（年）','tax',h.tax,'n')}${fld('土地面積㎡','landArea',h.landArea,'n')}${fld('建物面積㎡','bldgArea',h.bldgArea,'n')}</div></fieldset>
- <fieldset><legend>取得時の費用・不動産取得税</legend><div class="fg">${fld('司法書士報酬','scrivener',h.scrivener,'n')}${fld('登録免許税等（実費含む）','regTax',h.regTax,'n')}${fld('不動産取得税（通知書の額）','acqTax',h.acqTax,'n')}${fld('不動産取得税 納期限','acqTaxDue',h.acqTaxDue,'date')}${fld('不動産取得税 納付日','acqTaxPaid',h.acqTaxPaid,'date')}${fld('不動産取得税メモ','acqTaxMemo',h.acqTaxMemo,'text',1)}</div><p class="lbl">不動産取得税の予想額：${estTax(h)!=null?yen(estTax(h))+'円（概算）':'評価額が入ると計算します'}／通知書が届く目安：${esc(taxWin(h))}</p></fieldset>
+ <fieldset><legend>金額・評価・税</legend><div class="fg">${fld('物件価格（清算金含む）','price',h.price,'n')}${fld('取得諸費用','fees',h.fees,'n')}${fld('評価額 土地','land',h.land,'n')}${fld('うち山林・田など（取得税が1/2にならない分）','landFull',h.landFull,'n')}${fld('評価額 建物','bldg',h.bldg,'n')}${fld('固定資産税等（年）','tax',h.tax,'n')}${fld('土地面積㎡','landArea',h.landArea,'n')}${fld('建物面積㎡','bldgArea',h.bldgArea,'n')}</div></fieldset>
+ <fieldset><legend>取得時の費用・不動産取得税</legend><div class="fg">${fld('司法書士報酬','scrivener',h.scrivener,'n')}${fld('登録免許税等（実費含む）','regTax',h.regTax,'n')}${fld('不動産取得税（通知書の額）','acqTax',h.acqTax,'n')}${fld('不動産取得税の予想（評価額がないときだけ手入力）','acqEst',h.acqEst,'n')}${fld('不動産取得税 納期限','acqTaxDue',h.acqTaxDue,'date')}${fld('不動産取得税 納付日','acqTaxPaid',h.acqTaxPaid,'date')}${fld('不動産取得税メモ','acqTaxMemo',h.acqTaxMemo,'text',1)}</div><p class="lbl">不動産取得税の予想額：${estTax(h)!=null?yen(estTax(h))+'円（概算）':'評価額が入ると計算します'}／通知書が届く目安：${esc(taxWin(h))}</p></fieldset>
  <fieldset><legend>接道・再建築</legend><div class="fg">${fld('地番','chiban',h.chiban,'text',1)}${fld('筆数','fude',h.fude,'n')}${fld('道路種別','road',h.road)}${fld('接道方向・公道/私道','roadDir',h.roadDir)}${fld('幅員','width',h.width)}${fld('接道長さ','frontage',h.frontage)}${fld('セットバック','setback',h.setback)}${fld('再建築','rebuild',h.rebuild)}${fld('判定の根拠・注意点','rebuildNote',h.rebuildNote,'area',1)}</div></fieldset>
  ${h.docs?`<fieldset><legend>資料の有無</legend><div class="info">${DOCK.map((k,i)=>`<div><span>${k}</span><b>${esc(h.docs[i]||'－')}</b></div>`).join('')}</div></fieldset>`:''}
  <fieldset><legend>備考</legend><div class="fg">${fld('備考','note',h.note,'area',1)}</div></fieldset>
@@ -678,7 +775,7 @@ const NK=['scrivener','regTax','acqTax','no','units','rent','ask','price','fees'
 
 function openB(id){const isNew=!id;const b=isNew?{id:'b'+Date.now(),order:BL.length+1,rooms:[],other:[],reform:[]}:JSON.parse(JSON.stringify(BL.find(x=>x.id===id)));
  const d=$('#dlg');d.innerHTML=`<h3>${isNew?'一棟物件を追加':esc(bn(b))+'の物件情報・借入'}</h3>
- <fieldset><legend>物件</legend><div class="fg">${fld('物件名','name',b.name)}${fld('所在地','addr',b.addr,'text',1)}${fld('構造','struct',b.struct)}${fld('築年月','built',b.built)}${fld('総戸数','units',b.units,'n')}${fld('取得日','date',b.date,'date')}${fld('取得価額','price',b.price,'n')}${fld('固定資産税等（年）','tax',b.tax,'n')}${fld('司法書士報酬','scrivener',b.scrivener,'n')}${fld('登録免許税等','regTax',b.regTax,'n')}${fld('不動産取得税（通知書の額）','acqTax',b.acqTax,'n')}${fld('管理会社','mgmt',b.mgmt,'mgmt',1)}${fld('SUUMOの掲載URL','suumo',b.suumo,'text',1)}${fld('ジモティーの掲載URL','jimoty',b.jimoty,'text',1)}${fld('GoogleドライブのフォルダURL（空欄なら会社の共有ドライブの物件フォルダを開きます）','driveUrl',b.driveUrl,'text',1)}</div></fieldset>
+ <fieldset><legend>物件</legend><div class="fg">${fld('物件名','name',b.name)}${fld('所在地','addr',b.addr,'text',1)}${fld('構造','struct',b.struct)}${fld('築年月','built',b.built)}${fld('総戸数','units',b.units,'n')}${fld('取得日','date',b.date,'date')}${fld('取得価額','price',b.price,'n')}${fld('固定資産税等（年）','tax',b.tax,'n')}${fld('司法書士報酬','scrivener',b.scrivener,'n')}${fld('登録免許税等','regTax',b.regTax,'n')}${fld('評価額 土地','land',b.land,'n')}${fld('評価額 建物','bldg',b.bldg,'n')}${fld('不動産取得税（通知書の額）','acqTax',b.acqTax,'n')}${fld('不動産取得税メモ','acqTaxMemo',b.acqTaxMemo,'text',1)}${fld('鍵の場所（暗証番号は書かない）','keyLoc',b.keyLoc,'text',1)}${fld('管理会社','mgmt',b.mgmt,'mgmt',1)}${fld('SUUMOの掲載URL','suumo',b.suumo,'text',1)}${fld('ジモティーの掲載URL','jimoty',b.jimoty,'text',1)}${fld('GoogleドライブのフォルダURL（空欄なら会社の共有ドライブの物件フォルダを開きます）','driveUrl',b.driveUrl,'text',1)}</div></fieldset>
  <fieldset><legend>借入</legend><div class="fg">${fld('借入先','bank',b.bank)}${fld('当初借入額','loan',b.loan,'n')}${fld('融資実行日','ldate',b.ldate,'date')}${fld('金利（年%）','rate',b.rate,'n')}${fld('返済期間','term',b.term,'text',1)}${fld('毎月返済額','pay',b.pay,'n')}${fld('借入残高','bal',b.bal,'n')}${fld('残高の時点','baldate',b.baldate)}</div></fieldset>
  <fieldset><legend>備考</legend><div class="fg">${fld('備考','note',b.note,'area',1)}</div></fieldset>
  <div class="dfoot">${isNew?'':'<button class="btn del" id="delB">この物件を削除</button>'}<span class="sp"></span><button class="btn" id="cx">閉じる</button><button class="btn pri" id="ok">保存</button></div>`;
@@ -696,6 +793,7 @@ function bind(){const m=$('#main');bindFeat(m);
  m.querySelectorAll('[data-h]').forEach(e=>e.addEventListener('click',ev=>{if(ev.target.closest('a'))return;openH(e.dataset.h)}));
  m.querySelectorAll('[data-st]').forEach(e=>e.addEventListener('click',()=>{fst=e.dataset.st;render()}));
  const qi=$('#q');if(qi)qi.addEventListener('input',()=>{q=qi.value.trim();const p=qi.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)});
+ m.querySelectorAll('[data-jump]').forEach(e=>e.onclick=()=>{fst=e.dataset.jump;go('houses');scrollTo(0,0)});
  const a=$('#addH');if(a)a.onclick=()=>openH(null);
  [['#sortK',v=>sortK=v],['#fcity',v=>fcity=v],['#freb',v=>freb=v],['#fkind',v=>fkind=v]].forEach(([sel,f])=>{const e=$(sel);if(e)e.onchange=()=>{f(e.value);render()}});
  const fc=$('#fclr');if(fc)fc.onclick=()=>{sortK='no';fcity=freb=fkind='';render()};
@@ -724,17 +822,17 @@ async function exp(internal){if(typeof XLSX==='undefined'){toast('Excel出力の
   ['戸建・土地等',t.HO.length,t.hs.reduce((a,o)=>a+o.total,0),t.hs.reduce((a,o)=>a+o.m,0),t.hs.reduce((a,o)=>a+o.y,0),t.hs.reduce((a,o)=>a+o.fy,0),0,0],
   ['一棟物件',BL.length,BL.reduce((a,b)=>a+N(b.price),0),t.bs.reduce((a,o)=>a+o.m,0),t.bs.reduce((a,o)=>a+o.y,0),t.bs.reduce((a,o)=>a+o.fy,0),t.bal,t.py],
   ['合計',t.cnt,t.acq,t.m,t.y,t.fy,t.bal,t.py],[],['返済比率（年間返済÷年間収入）',t.y?Math.round(t.py/t.y*1000)/10+'%':''],['戸建の固定資産税評価額 合計',t.ev]],[30,10,16,16,16,18,16,16]);
- const hh=['No','物件名','所在地','種別','構造','戸数','取得日','物件価格','取得諸費用','取得総額','評価額 土地','評価額 建物','評価額 合計','固定資産税等(年)','現況','月額賃料','募集賃料','年間賃料(現況)','年間賃料(満室想定)','土地面積㎡','建物面積㎡','地番','リフォーム費用'];
- const hi=internal?['司法書士報酬','登録免許税','不動産取得税(通知額)','不動産取得税(予想)','取得税 納期限','道路種別','接道方向','幅員','接道長さ','セットバック','再建築','判定の根拠']:[];
- add('戸建・土地等一覧',[hh.concat(hi),...(internal?H:t.HO).map(h=>{const c=hc(h);return [h.no,h.name,h.addr,h.kind,h.struct,h.units,h.date?wa(h.date):'',h.price,h.fees,c.total,h.land,h.bldg,c.ev||null,h.tax,h.status,h.status==='入居中'?h.rent:null,h.status!=='入居中'?h.ask:null,c.y,c.fy,h.landArea,h.bldgArea,h.chiban,c.ref||null].concat(internal?[h.scrivener,h.regTax,h.acqTax,estTax(h),h.acqTaxDue?wa(h.acqTaxDue):'',h.road,h.roadDir,h.width,h.frontage,h.setback,h.rebuild,h.rebuildNote]:[])})],[5,24,36,7,8,6,16,12,12,12,13,13,13,12,11,10,10,12,14,10,10,24,12].concat(internal?[12,12,14,14,16,24,22,12,10,14,8,50]:[]));
- add('一棟物件一覧',[['物件名','所在地','構造','総戸数','入居戸数','入居率','取得日','取得価額','借入先','当初借入額','金利(%)','借入残高','毎月返済額','年間返済額','月額収入','年間収入(現況)','年間収入(満室想定)','表面利回り','返済比率'],
-  ...BL.map((b,i)=>{const c=t.bs[i];return [b.name,b.addr,b.struct,c.u,c.occ,c.rate!=null?Math.round(c.rate*1000)/10+'%':'',b.date?wa(b.date):'',b.price,b.bank,b.loan,b.rate,b.bal,b.pay,c.py||null,c.m,c.y,c.fy,c.yl!=null?Math.round(c.yl*1000)/10+'%':'',c.dsr!=null?Math.round(c.dsr*1000)/10+'%':'']})],[22,34,20,8,8,8,16,14,22,14,8,14,12,12,12,14,16,10,10]);
- BL.forEach(b=>add(b.name.slice(0,28),[[b.name+' 部屋別賃料明細'],[asOf],[],['号室','間取り','面積㎡','入居状況','契約開始日','賃料','共益費','月額合計','募集賃料','備考'],
-  ...(b.rooms||[]).map(r=>[r.room,r.lay,r.area,r.status,r.start?wa(r.start):'',r.rent,r.cam,r.status==='入居中'?N(r.rent)+N(r.cam):null,r.status!=='入居中'?r.ask:null,r.note]),[],['その他収入','状況','月額(現況)','月額(満室想定)','備考'],...(b.other||[]).map(o=>[o.name,o.status,o.amt,o.full,o.note])],[10,10,8,10,16,10,8,10,10,20]));
+ const hh=['No','物件名','所在地','種別','構造','戸数','取得日','物件価格','取得諸費用','取得総額','評価額 土地','評価額 建物','評価額 合計','固定資産税等(年)','現況','月額賃料','募集賃料','年間賃料(現況)','年間賃料(満室想定)','土地面積㎡','建物面積㎡','地番','リフォーム費用','名義'];
+ const hi=internal?['司法書士報酬','登録免許税','不動産取得税(通知額)','不動産取得税(予想)','取得税 納期限','道路種別','接道方向','幅員','接道長さ','セットバック','再建築','判定の根拠','鍵の場所']:[];
+ add('戸建・土地等一覧',[hh.concat(hi),...(internal?H:t.HO).map(h=>{const c=hc(h);return [h.no,h.name,h.addr,h.kind,h.struct,h.units,h.date?wa(h.date):'',h.price,h.fees,c.total,h.land,h.bldg,c.ev||null,h.tax,h.status,h.status==='入居中'?h.rent:null,h.status!=='入居中'?h.ask:null,c.y,c.fy,h.landArea,h.bldgArea,h.chiban,c.ref||null,KO(h)].concat(internal?[h.scrivener,h.regTax,h.acqTax,estTax(h),h.acqTaxDue?wa(h.acqTaxDue):'',h.road,h.roadDir,h.width,h.frontage,h.setback,h.rebuild,h.rebuildNote,h.keyLoc]:[])})],[5,24,36,7,8,6,16,12,12,12,13,13,13,12,11,10,10,12,14,10,10,24,12,8].concat(internal?[12,12,14,14,16,24,22,12,10,14,8,50,40]:[]));
+ add('一棟物件一覧',[['物件名','所在地','構造','総戸数','入居戸数','入居率','取得日','取得価額','借入先','当初借入額','金利(%)','借入残高','毎月返済額','年間返済額','月額収入','年間収入(現況)','年間収入(満室想定)','表面利回り','返済比率','評価額 土地','評価額 建物','固定資産税等(年)','築年月','名義'],
+  ...BL.map((b,i)=>{const c=t.bs[i];return [b.name,b.addr,b.struct,c.u,c.occ,c.rate!=null?Math.round(c.rate*1000)/10+'%':'',b.date?wa(b.date):'',b.price,b.bank,b.loan,b.rate,b.bal,b.pay,c.py||null,c.m,c.y,c.fy,c.yl!=null?Math.round(c.yl*1000)/10+'%':'',c.dsr!=null?Math.round(c.dsr*1000)/10+'%':'',b.land,b.bldg,b.tax,b.built,KO(b)]})],[22,34,20,8,8,8,16,14,22,14,8,14,12,12,12,14,16,10,10,13,13,13,14,8]);
+ BL.forEach(b=>add(b.name.slice(0,28),[[b.name+' 部屋別賃料明細'],[asOf],[],['号室','間取り','面積㎡','入居状況','契約開始日','賃料','共益費','月額合計','募集賃料',internal?'備考':''],
+  ...(b.rooms||[]).map(r=>[r.room,r.lay,r.area,r.status,r.start?wa(r.start):'',r.rent,r.cam,r.status==='入居中'?N(r.rent)+N(r.cam):null,r.status!=='入居中'?r.ask:null,internal?r.note:null]),[],['その他収入','状況','月額(現況)','月額(満室想定)',internal?'備考':''],...(b.other||[]).map(o=>[o.name,o.status,o.amt,o.full,internal?o.note:null])],[10,10,8,10,16,10,8,10,10,20]));
  const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
  const ymd=`${td.getFullYear()}${String(td.getMonth()+1).padStart(2,'0')}${String(td.getDate()).padStart(2,'0')}`;
  try{await dl.save({filename:`HM_WORLD_保有物件一覧_${internal?'社内用':'銀行提出用'}_${ymd}.xlsx`,data:buf});toast('Excelを保存しました')}catch(e){if(e&&e.code!=='declined')toast('保存できませんでした')}}
-$('#expBank').onclick=()=>exp(false);$('#expAll').onclick=()=>exp(true);
+$('#goBank').onclick=()=>go('bank');document.addEventListener('click',e=>{const d=$('.menu');if(d&&d.open&&(!d.contains(e.target)||e.target.closest('div .btn')))d.open=false});$('#expBank').onclick=()=>exp(false);$('#expAll').onclick=()=>exp(true);
 
 /* SUUMO入稿データ（管理会社に渡す様式「Suumo入稿データ.xlsx」と同じ並び）。全物件（購入予定以外）を1シートずつ＋一覧 */
 const MISS='（未記入）';
