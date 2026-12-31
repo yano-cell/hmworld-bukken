@@ -552,7 +552,7 @@ function vHouses(){let list=H.filter(h=>(!fst||h.status===fst)&&(!q||(h.name+h.a
 /* 一覧表：全物件をスプレッドシートのように表示し、マスで直接直す。列は [項目, 見出し, 種類, 組]（n=数字 d=日付 s=選択 m=管理会社 c=計算） */
 let shG='';const shBusy=()=>{const a=document.activeElement;return !!(a&&a.closest&&a.closest('#shw')&&a.classList.contains('cell'))};let shLate=false;
 const SHG=['入居・賃料','金額・評価','接道・再建築','契約・保険'];
-const SHC=[['status','現況','s',0],['kind','種別','t',0],['addr','所在地','t',0,240],['keyLoc','鍵の場所','t',0,200],['rent','月額賃料','n',0],['moveIn','入居日','d',0],['ask','募集賃料','n',0],['mgmt','管理会社','m',0],
+const SHC=[['status','現況','s',0],['kind','種別','t',0],['addr','所在地','t',0,240],['keyLoc','鍵の場所','t',0,200],['_key','キーボックス番号','c',0],['rent','月額賃料','n',0],['moveIn','入居日','d',0],['ask','募集賃料','n',0],['mgmt','管理会社','m',0],
  ['date','取得日','d',1],['price','物件価格','n',1],['fees','取得諸費用','n',1],['_total','取得総額','c',1],['refEst','リフォーム予定額','n',1],['_ref','リフォーム実績','c',1],['landArea','土地㎡（全体）','n',1],['siteArea','うち宅地㎡','n',1],['sideArea','山林・畑㎡','n',1],['roadArea','私道㎡','n',1],['_tsubo','宅地の坪数','c',1],['_side','山林・私道の坪数','c',1],['land','評価額 土地','n',1],['bldg','評価額 建物','n',1],['lineVal','土地の評価（路線価）','n',1],['lineUnit','路線価・倍率','t',1],['_tp','路線価の坪単価','c',1],['areaUnit','地域の地価（円/㎡）','n',1],['_ap','地域の坪単価','c',1],['_lowP','低い方の坪単価','c',1],['_lowV','土地の額（低い方）','c',1],['tax','固都税（年）','n',1],['_acq','取得税（予＝予想）','c',1],['_yl','満室利回り','c',1],['bldgArea','建物㎡','n',1],['struct','構造','t',1],
  ['chiban','地番','t',2,160],['road','道路種別','t',2,140],['roadDir','接道方向・公道/私道','t',2,150],['width','幅員','t',2],['frontage','接道長さ','t',2],['setback','セットバック','t',2],['rebuild','再建築','t',2],['rebuildNote','根拠・注意点','t',2,320],
  ['tenant','入居者名','t',3,130],['cStart','契約開始','d',3],['cEnd','契約満了','d',3],['renewFee','更新料','n',3],['insCo','火災保険会社','t',3,130],['insEnd','保険満期','d',3],['insPrem','保険料（年）','n',3],['note','備考','t',3,320]];
@@ -563,7 +563,9 @@ const TB=3.305785,r2=v=>Math.round(v*100)/100,site=x=>x.siteArea!=null&&x.siteAr
  tsuboP=x=>x.lineVal!=null&&tsubo(x)&&!(N(x.landFull)&&x.siteArea==null)?Math.round(N(x.lineVal)/tsubo(x)):null,areaP=x=>N(x.areaUnit)?Math.round(N(x.areaUnit)*TB):null,
  lowP=x=>{const a=tsuboP(x),b=areaP(x);return a==null?null:b==null?a:Math.min(a,b)},lowV=x=>{const a=lowP(x);return a==null?null:a===tsuboP(x)?N(x.lineVal):Math.round(a*tsubo(x))},n2=v=>v==null?'－':v.toLocaleString('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
 const SHX={_tp:tsuboP,_ap:areaP,_lowP:lowP,_lowV:lowV},SHD=['siteArea','sideArea','roadArea','lineUnit','areaUnit','_tp','_lowP'];/* SHD：「すべての項目」には出さず「金額・評価」だけに出す列 */
-const shCalc=(x,k)=>{if(k==='_tsubo')return n2(tsubo(x));if(k==='_side')return n2(side(x));if(SHX[k]){const v=SHX[k](x);return v==null?'－':yen(v)}if(k==='_m')return yen(bc(x).m);if(k==='_acq'){const e=estTax(x);return x.acqTax!=null?yen(x.acqTax):e!=null?'予 '+yen(e):'－'}const c=hc(x);if(k==='_total')return yen(c.total);if(k==='_ref')return c.ref?yen(c.ref):'－';const y=yl(x,c);return y!=null&&y<10?pct(y):'－'};
+/* キーボックス番号：「鍵の場所」に書いた「番号 1234」を取り出して見せる（入力は「鍵の場所」だけ） */
+const keyNo=x=>{const t=String(x.keyLoc||''),m=t.match(/番号[はがを:： 　]*([0-9０-９]{3,}(?:[ 　]*(?:または|or|[\/／・、])[ 　]*[0-9０-９]{3,})*)/);return m?m[1]+(/要確認/.test(t)?'（要確認）':''):'－'};
+const shCalc=(x,k)=>{if(k==='_key')return esc(keyNo(x));if(k==='_tsubo')return n2(tsubo(x));if(k==='_side')return n2(side(x));if(SHX[k]){const v=SHX[k](x);return v==null?'－':yen(v)}if(k==='_m')return yen(bc(x).m);if(k==='_acq'){const e=estTax(x);return x.acqTax!=null?yen(x.acqTax):e!=null?'予 '+yen(e):'－'}const c=hc(x);if(k==='_total')return yen(c.total);if(k==='_ref')return c.ref?yen(c.ref):'－';const y=yl(x,c);return y!=null&&y<10?pct(y):'－'};
 const shFmt=v=>v==null||v===''?'':typeof v==='number'?v.toLocaleString('ja-JP',{maximumFractionDigits:10}):String(v);
 const shLong=c=>c[2]==='t';/* 一覧表の列の幅（字の大きさ13pxのとき） */
 const shWd={kind:40,addr:130,keyLoc:130,mgmt:88,struct:68,chiban:72,road:104,roadDir:80,width:62,frontage:58,setback:62,rebuild:54,rebuildNote:155,tenant:74,insCo:90,note:155,bank:120,built:76,lineUnit:88};
@@ -600,7 +602,7 @@ function vSheet(){const b=shG==='b',L=b?BL:shList(),C=shCols(),E=shEmpty();
  ${b?'':`<div class="tools"><input type="search" id="q" placeholder="物件名・住所・Noで検索" value="${esc(q)}" aria-label="検索"><button class="chip" data-st="" aria-pressed="${!fst}">すべて</button>${stChips()}</div>`}
  <div class="shf" id="shf">${shFoot(L,C)}</div>
  <div id="shw">${shTable(L,C,b)}</div>
- <p class="lbl">マスを押して直すと、その場で保存されます。Enter で次の物件の同じマスへ、Esc で元に戻します。左の番号を押すと詳細を開きます。「…」のマスは、押すと全文が出ます。リフォーム予定額は、おおよその額を入れるマスです（取得総額や利回りには足しません）。取得総額・リフォーム実績・利回り・月収入は自動計算です。土地の評価（路線価）は、国税庁の令和8年分の路線価・評価倍率による概算で、売値ではありません。計算のもとは詳細画面に出ます。地域の坪単価は、同じ市区町村でいちばん近い公示地価・基準地価（令和8年）です。「土地の額（低い方）」は、路線価の坪単価と地域の坪単価を比べ、低い方に宅地の坪数を掛けた額です。山林・畑・私道は宅地の坪数に入れず、共有の土地は持ち分だけを数えます。細かい内訳は「金額・評価」に出ます。</p>`}
+ <p class="lbl">マスを押して直すと、その場で保存されます。Enter で次の物件の同じマスへ、Esc で元に戻します。左の番号を押すと詳細を開きます。「…」のマスは、押すと全文が出ます。キーボックス番号は、「鍵の場所」に「番号 1234」のように書くと自動で出ます。リフォーム予定額は、おおよその額を入れるマスです（取得総額や利回りには足しません）。取得総額・リフォーム実績・利回り・月収入は自動計算です。土地の評価（路線価）は、国税庁の令和8年分の路線価・評価倍率による概算で、売値ではありません。計算のもとは詳細画面に出ます。地域の坪単価は、同じ市区町村でいちばん近い公示地価・基準地価（令和8年）です。「土地の額（低い方）」は、路線価の坪単価と地域の坪単価を比べ、低い方に宅地の坪数を掛けた額です。山林・畑・私道は宅地の坪数に入れず、共有の土地は持ち分だけを数えます。細かい内訳は「金額・評価」に出ます。</p>`}
 function shSave(e){const tr=e.closest('[data-sr]'),b=shG==='b',x=(b?BL:H).find(o=>o.id===tr.dataset.sr);if(!x)return;const k=e.dataset.sh,ty=e.dataset.ty;let v=e.value.trim();
  if(ty==='n'){const t=v.normalize('NFKC'),n=pn(t);if(t&&n==null){toast('数字で入力してください（元に戻しました）');e.value=shFmt(x[k]);return}v=n}else v=v||null;
  if(k==='name'&&!v){toast('物件名は空にできません（元に戻しました）');e.value=x.name||'';return}
